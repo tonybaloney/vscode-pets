@@ -15,6 +15,7 @@ import {
 import { randomName } from '../common/names';
 import * as localize from '../common/localize';
 import { availableColors, normalizeColor } from '../panel/pets';
+import { clampMaxBalls, DEFAULT_MAX_BALLS } from '../common/balls';
 
 const EXTRA_PETS_KEY = 'vscode-pets.extra-pets';
 const EXTRA_PETS_KEY_TYPES = EXTRA_PETS_KEY + '.types';
@@ -85,6 +86,16 @@ function getThrowWithMouseConfiguration(): boolean {
         .get<boolean>('throwBallWithMouse', true);
 }
 
+// Max balls in play at once; new throws are ignored once the limit is
+// reached (issue #974).
+function getMaxBallsConfiguration(): number {
+    return clampMaxBalls(
+        vscode.workspace
+            .getConfiguration('vscode-pets')
+            .get<number>('maxBalls', DEFAULT_MAX_BALLS),
+    );
+}
+
 function getEffectsDisabledConfiguration(): boolean {
     return vscode.workspace
         .getConfiguration('vscode-pets')
@@ -102,6 +113,13 @@ function updatePanelThrowWithMouse(): void {
     const panel = getPetPanel();
     if (panel !== undefined) {
         panel.setThrowWithMouse(getThrowWithMouseConfiguration());
+    }
+}
+
+function updatePanelMaxBalls(): void {
+    const panel = getPetPanel();
+    if (panel !== undefined) {
+        panel.updateMaxBalls(getMaxBallsConfiguration());
     }
 }
 
@@ -313,6 +331,7 @@ export function activate(context: vscode.ExtensionContext) {
                     getConfiguredTheme(),
                     getConfiguredThemeKind(),
                     getThrowWithMouseConfiguration(),
+                    getMaxBallsConfiguration(),
                     getEffectsDisabledConfiguration(),
                 );
 
@@ -360,6 +379,7 @@ export function activate(context: vscode.ExtensionContext) {
         getConfiguredTheme(),
         getConfiguredThemeKind(),
         getThrowWithMouseConfiguration(),
+        getMaxBallsConfiguration(),
         getEffectsDisabledConfiguration(),
     );
     updateExtensionPositionContext().catch((e) => {
@@ -761,6 +781,10 @@ export function activate(context: vscode.ExtensionContext) {
                     updatePanelThrowWithMouse();
                 }
 
+                if (e.affectsConfiguration('vscode-pets.maxBalls')) {
+                    updatePanelMaxBalls();
+                }
+
                 if (e.affectsConfiguration('vscode-pets.disableEffects')) {
                     updatePanelDisableEffects();
                 }
@@ -786,6 +810,7 @@ export function activate(context: vscode.ExtensionContext) {
                     getConfiguredTheme(),
                     getConfiguredThemeKind(),
                     getThrowWithMouseConfiguration(),
+                    getMaxBallsConfiguration(),
                     getEffectsDisabledConfiguration(),
                 );
             },
@@ -823,12 +848,14 @@ interface IPetPanel {
     rollCall(): void;
     themeKind(): vscode.ColorThemeKind;
     throwBallWithMouse(): boolean;
+    maxBalls(): number;
     updatePetColor(newColor: PetColor): void;
     updatePetType(newType: PetType): void;
     updatePetSize(newSize: PetSize): void;
     updateTheme(newTheme: Theme, themeKind: vscode.ColorThemeKind): void;
     update(): void;
     setThrowWithMouse(newThrowWithMouse: boolean): void;
+    updateMaxBalls(newMaxBalls: number): void;
     updateDisableEffects(disableEffects: boolean): void;
     tick(): void;
     dispose(): void;
@@ -843,6 +870,7 @@ class PetWebviewContainer implements IPetPanel {
     protected _theme: Theme;
     protected _themeKind: vscode.ColorThemeKind;
     protected _throwBallWithMouse: boolean;
+    protected _maxBalls: number;
     protected _disableEffects: boolean;
     protected _tickIntervalId: NodeJS.Timeout | number | undefined;
 
@@ -854,6 +882,7 @@ class PetWebviewContainer implements IPetPanel {
         theme: Theme,
         themeKind: ColorThemeKind,
         throwBallWithMouse: boolean,
+        maxBalls: number,
         disableEffects: boolean,
     ) {
         this._extensionUri = extensionUri;
@@ -863,6 +892,7 @@ class PetWebviewContainer implements IPetPanel {
         this._theme = theme;
         this._themeKind = themeKind;
         this._throwBallWithMouse = throwBallWithMouse;
+        this._maxBalls = maxBalls;
         this._disableEffects = disableEffects;
         this._tickIntervalId = setInterval(() => {
             this.tick();
@@ -893,6 +923,10 @@ class PetWebviewContainer implements IPetPanel {
         return this._throwBallWithMouse;
     }
 
+    public maxBalls(): number {
+        return this._maxBalls;
+    }
+
     public disableEffects(): boolean {
         return this._disableEffects;
     }
@@ -919,6 +953,14 @@ class PetWebviewContainer implements IPetPanel {
         void this.getWebview().postMessage({
             command: 'throw-with-mouse',
             enabled: newThrowWithMouse,
+        });
+    }
+
+    public updateMaxBalls(newMaxBalls: number): void {
+        this._maxBalls = newMaxBalls;
+        void this.getWebview().postMessage({
+            command: 'set-max-balls',
+            maxBalls: newMaxBalls,
         });
     }
 
@@ -1062,7 +1104,7 @@ class PetWebviewContainer implements IPetPanel {
 				<div id="foreground"></div>
                 <div id="background"></div>
 				<script nonce="${nonce}" src="${scriptUri}"></script>
-				<script nonce="${nonce}">petApp.petPanelApp("${basePetUri}", "${this.theme()}", ${this.themeKind()}, "${this.petColor()}", "${this.petSize()}", "${this.petType()}", ${this.throwBallWithMouse()}, ${this.disableEffects()});</script>
+				<script nonce="${nonce}">petApp.petPanelApp("${basePetUri}", "${this.theme()}", ${this.themeKind()}, "${this.petColor()}", "${this.petSize()}", "${this.petType()}", ${this.throwBallWithMouse()}, ${this.disableEffects()}, undefined, ${this.maxBalls()});</script>
 			</body>
 			</html>`;
     }
@@ -1119,6 +1161,7 @@ class PetPanel extends PetWebviewContainer implements IPetPanel {
         theme: Theme,
         themeKind: ColorThemeKind,
         throwBallWithMouse: boolean,
+        maxBalls: number,
         disableEffects: boolean,
     ) {
         const column = vscode.window.activeTextEditor
@@ -1158,6 +1201,7 @@ class PetPanel extends PetWebviewContainer implements IPetPanel {
             theme,
             themeKind,
             throwBallWithMouse,
+            maxBalls,
             disableEffects,
         );
     }
@@ -1171,6 +1215,7 @@ class PetPanel extends PetWebviewContainer implements IPetPanel {
         theme: Theme,
         themeKind: ColorThemeKind,
         throwBallWithMouse: boolean,
+        maxBalls: number,
         disableEffects: boolean,
     ) {
         PetPanel.currentPanel = new PetPanel(
@@ -1182,6 +1227,7 @@ class PetPanel extends PetWebviewContainer implements IPetPanel {
             theme,
             themeKind,
             throwBallWithMouse,
+            maxBalls,
             disableEffects,
         );
     }
@@ -1195,6 +1241,7 @@ class PetPanel extends PetWebviewContainer implements IPetPanel {
         theme: Theme,
         themeKind: ColorThemeKind,
         throwBallWithMouse: boolean,
+        maxBalls: number,
         disableEffects: boolean,
     ) {
         super(
@@ -1205,6 +1252,7 @@ class PetPanel extends PetWebviewContainer implements IPetPanel {
             theme,
             themeKind,
             throwBallWithMouse,
+            maxBalls,
             disableEffects,
         );
 
@@ -1325,6 +1373,7 @@ async function createPetPlayground(context: vscode.ExtensionContext) {
         getConfiguredTheme(),
         getConfiguredThemeKind(),
         getThrowWithMouseConfiguration(),
+        getMaxBallsConfiguration(),
         getEffectsDisabledConfiguration(),
     );
     if (PetPanel.currentPanel) {

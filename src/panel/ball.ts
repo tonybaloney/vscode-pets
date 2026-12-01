@@ -1,6 +1,7 @@
 import { PetSize } from '../common/types';
 import { PetElement } from './pets';
 import { BallState } from './states';
+import { clampMaxBalls, DEFAULT_MAX_BALLS } from '../common/balls';
 
 /// Bouncing ball components, credit https://stackoverflow.com/a/29982343
 const gravity: number = 0.6,
@@ -13,6 +14,18 @@ var ballState: BallState;
 var canvas: HTMLCanvasElement | null;
 var ballRadius: number;
 var floor: number;
+
+// Max simultaneous balls (vscode-pets.maxBalls, 1-5). The multi-ball collection
+// should refuse new throws once this many balls are active (issue #974).
+let maxBalls: number = DEFAULT_MAX_BALLS;
+
+export function setMaxBalls(n: number): void {
+    maxBalls = clampMaxBalls(n);
+}
+
+export function getMaxBalls(): number {
+    return maxBalls;
+}
 
 function calculateBallRadius(size: PetSize): number {
     if (size === PetSize.nano) {

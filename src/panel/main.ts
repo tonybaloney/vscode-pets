@@ -22,9 +22,11 @@ import { THEMES } from './themes';
 import {
     dynamicThrowOff,
     dynamicThrowOn,
+    setMaxBalls,
     setupBallThrowing,
     throwAndChase,
 } from './ball';
+import { DEFAULT_MAX_BALLS } from '../common/balls';
 
 const FOREGROUND_EFFECT_CANVAS_ID = 'foregroundEffectCanvas';
 const BACKGROUND_EFFECT_CANVAS_ID = 'backgroundEffectCanvas';
@@ -249,6 +251,7 @@ export function petPanelApp(
     throwBallWithMouse: boolean,
     disableEffects: boolean,
     stateApi?: VscodeStateApi,
+    maxBalls: number = DEFAULT_MAX_BALLS,
 ) {
     if (!stateApi) {
         stateApi = acquireVsCodeApi();
@@ -312,6 +315,7 @@ export function petPanelApp(
 
     initCanvas(PET_CANVAS_ID);
     setupBallThrowing(PET_CANVAS_ID, petSize, floor);
+    setMaxBalls(maxBalls);
 
     if (throwBallWithMouse) {
         dynamicThrowOn(allPets.pets);
@@ -362,6 +366,9 @@ export function petPanelApp(
                 } else {
                     dynamicThrowOff();
                 }
+                break;
+            case 'set-max-balls':
+                setMaxBalls(message.maxBalls);
                 break;
             case 'throw-ball':
                 throwAndChase(allPets.pets);
