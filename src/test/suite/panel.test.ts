@@ -26,6 +26,7 @@ import {
 } from '../../panel/states';
 import * as pets from '../../panel/pets';
 import { randomName } from '../../common/names';
+import { clampMaxBalls } from '../../common/balls';
 import { PetSpecification } from '../../extension/extension';
 import { Finley } from '../../panel/pets/finley';
 
@@ -843,5 +844,30 @@ suite('Change Theme Test Suite', () => {
                 .get<Theme>('theme'),
             Theme.forest,
         );
+    });
+});
+
+suite('Max Balls Test Suite', () => {
+    test('clampMaxBalls clamps setting values into [1, 5]', () => {
+        const cases: [unknown, number][] = [
+            [undefined, 1],
+            [NaN, 1],
+            ['abc', 1],
+            [0, 1],
+            [-3, 1],
+            [1, 1],
+            [3, 3],
+            [3.7, 3],
+            [5, 5],
+            [6, 5],
+            [100, 5],
+        ];
+        cases.forEach(([input, expected]) => {
+            assert.strictEqual(
+                clampMaxBalls(input),
+                expected,
+                `clampMaxBalls(${String(input)})`,
+            );
+        });
     });
 });
