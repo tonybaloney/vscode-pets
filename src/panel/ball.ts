@@ -15,8 +15,8 @@ var canvas: HTMLCanvasElement | null;
 var ballRadius: number;
 var floor: number;
 
-// Max simultaneous balls (vscode-pets.maxBalls, 1-5). The multi-ball collection
-// should refuse new throws once this many balls are active (issue #974).
+// Max simultaneous balls (vscode-pets.maxBalls, 1-5). When the limit is reached,
+// spawning a new ball removes the oldest one (issue #974).
 let maxBalls: number = DEFAULT_MAX_BALLS;
 
 export function setMaxBalls(n: number): void {
