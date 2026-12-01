@@ -51,15 +51,81 @@ export function setupBallThrowing(
     floor = floor_;
 }
 
-function resetBall(): void {
+// ---- TEMPORARY single-ball stand-ins for the multi-ball interface (#974).
+// ---- Lynsey's multi-ball implementation replaces this whole block.
+// ---- Keep the function names and signatures.
+
+/** Creates a ball; a held ball is drawn but not thrown until released. */
+export function spawnBall(
+    cx: number,
+    cy: number,
+    vx: number,
+    vy: number,
+    held: boolean = false,
+): BallState {
     if (ballState) {
         ballState.paused = true;
     }
     if (canvas) {
         canvas.style.display = 'block';
     }
-    ballState = new BallState(100, 100, 4, 5);
+    ballState = new BallState(cx, cy, vx, vy);
+    if (held) {
+        ballState.paused = true;
+        drawBall();
+    } else {
+        throwBall();
+    }
+    return ballState;
 }
+
+/** Throws a held ball with the given velocity. */
+export function releaseBall(ball: BallState, vx: number, vy: number): void {
+    // A held ball replaced by another throw becomes the current ball again,
+    // matching the old mouseup behavior.
+    if (ball !== ballState) {
+        if (ballState) {
+            ballState.paused = true;
+        }
+        ballState = ball;
+    }
+    ball.vx = vx;
+    ball.vy = vy;
+    ball.paused = false;
+    throwBall();
+}
+
+/** Redraws every active ball. */
+export function drawBalls(): void {
+    drawBall();
+}
+
+/** Stops every ball and hides the canvas. */
+export function clearBalls(): void {
+    if (ballState) {
+        ballState.paused = true;
+    }
+    if (canvas) {
+        canvas.style.display = 'none';
+    }
+}
+
+/** Returns how many balls are active. */
+export function activeBallCount(): number {
+    if (ballState !== undefined) {
+        return 1;
+    }
+    return 0;
+}
+
+/** Stops the given ball. */
+export function removeBall(ball: BallState): void {
+    if (ball === ballState) {
+        ball.paused = true;
+    }
+}
+
+// ---- End of TEMPORARY stand-ins.
 
 export function dynamicThrowOn(pets: PetElement[]) {
     let startMouseX: number;
@@ -68,56 +134,39 @@ export function dynamicThrowOn(pets: PetElement[]) {
     let endMouseY: number;
     console.log('Enabling dynamic throw');
     window.onmousedown = (e) => {
-        if (ballState) {
-            ballState.paused = true;
-        }
-        if (canvas) {
-            canvas.style.display = 'block';
-        }
         endMouseX = e.clientX;
         endMouseY = e.clientY;
         startMouseX = e.clientX;
         startMouseY = e.clientY;
-        ballState = new BallState(e.clientX, e.clientY, 0, 0);
+        const held = spawnBall(e.clientX, e.clientY, 0, 0, true);
 
         pets.forEach((petEl) => {
             if (petEl.pet.canChase && canvas) {
-                petEl.pet.chase(ballState, canvas);
+                petEl.pet.chase(held, canvas);
             }
         });
-        ballState.paused = true;
-
-        drawBall();
 
         window.onmousemove = (ev) => {
             ev.preventDefault();
-            if (ballState) {
-                ballState.paused = true;
-            }
             startMouseX = endMouseX;
             startMouseY = endMouseY;
             endMouseX = ev.clientX;
             endMouseY = ev.clientY;
-            ballState = new BallState(ev.clientX, ev.clientY, 0, 0);
-            drawBall();
+            held.cx = ev.clientX;
+            held.cy = ev.clientY;
+            drawBalls();
         };
         window.onmouseup = (ev) => {
             ev.preventDefault();
             window.onmouseup = null;
             window.onmousemove = null;
 
-            ballState = new BallState(
-                endMouseX,
-                endMouseY,
-                endMouseX - startMouseX,
-                endMouseY - startMouseY,
-            );
             pets.forEach((petEl) => {
                 if (petEl.pet.canChase && canvas) {
-                    petEl.pet.chase(ballState, canvas);
+                    petEl.pet.chase(held, canvas);
                 }
             });
-            throwBall();
+            releaseBall(held, endMouseX - startMouseX, endMouseY - startMouseY);
         };
     };
 }
@@ -125,12 +174,7 @@ export function dynamicThrowOn(pets: PetElement[]) {
 export function dynamicThrowOff() {
     console.log('Disabling dynamic throw');
     window.onmousedown = null;
-    if (ballState) {
-        ballState.paused = true;
-    }
-    if (canvas) {
-        canvas.style.display = 'none';
-    }
+    clearBalls();
 }
 
 export function throwBall() {
@@ -188,11 +232,11 @@ function drawBall() {
 }
 
 export function throwAndChase(pets: PetElement[]) {
-    resetBall();
-    throwBall();
+    const ball = spawnBall(100, 100, 4, 5);
+    // Chase target selection may change with the multi-ball chase work (#974).
     pets.forEach((petEl) => {
         if (petEl.pet.canChase && canvas) {
-            petEl.pet.chase(ballState, canvas);
+            petEl.pet.chase(ball, canvas);
         }
     });
 }
