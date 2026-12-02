@@ -1,6 +1,5 @@
 import { PetSize } from '../common/types';
-import type { PetElement } from './pets';
-import { BallState } from './states';
+import { BallState, IPetType } from './states';
 import { clampMaxBalls, DEFAULT_MAX_BALLS } from '../common/balls';
 
 /// Bouncing ball components, credit https://stackoverflow.com/a/29982343
@@ -141,7 +140,7 @@ export function removeBall(ball: BallState): void {
     updateAnimation();
 }
 
-export function dynamicThrowOn(pets: PetElement[]) {
+export function dynamicThrowOn() {
     let startMouseX: number;
     let startMouseY: number;
     let endMouseX: number;
@@ -153,12 +152,6 @@ export function dynamicThrowOn(pets: PetElement[]) {
         startMouseX = e.clientX;
         startMouseY = e.clientY;
         const held = spawnBall(e.clientX, e.clientY, 0, 0, true);
-
-        pets.forEach((petEl) => {
-            if (petEl.pet.canChase && canvas) {
-                petEl.pet.chase(held, canvas);
-            }
-        });
 
         window.onmousemove = (ev) => {
             ev.preventDefault();
@@ -175,11 +168,6 @@ export function dynamicThrowOn(pets: PetElement[]) {
             window.onmouseup = null;
             window.onmousemove = null;
 
-            pets.forEach((petEl) => {
-                if (petEl.pet.canChase && canvas) {
-                    petEl.pet.chase(held, canvas);
-                }
-            });
             releaseBall(held, endMouseX - startMouseX, endMouseY - startMouseY);
         };
     };
@@ -290,14 +278,35 @@ function toolbarLaunchX(preferred: number, width: number): number {
     return launch;
 }
 
-export function throwAndChase(pets: PetElement[]) {
+export function throwToolbarBall() {
     const x = toolbarLaunchX(100, canvas?.width ?? 0);
     const y = clampLaunchCoordinate(100, canvas?.height ?? 0);
-    const ball = spawnBall(x, y, 4, 5);
-    // Chase target selection may change with the multi-ball chase work (#974).
-    pets.forEach((petEl) => {
-        if (petEl.pet.canChase && canvas) {
-            petEl.pet.chase(ball, canvas);
+    spawnBall(x, y, 4, 5);
+}
+
+export function chaseNearestBall(pet: IPetType): void {
+    if (!canvas || !pet.canAcquireBall) {
+        return;
+    }
+    const target = pet.chaseTarget;
+    if (target && !target.paused && activeBalls.includes(target)) {
+        return;
+    }
+
+    const petX = pet.left + pet.width / 2;
+    const petY = canvas.height - pet.bottom - pet.width / 2;
+    let nearest: BallState | undefined;
+    let nearestDistance = Infinity;
+    for (const ball of activeBalls) {
+        if (!ball.paused) {
+            const distance = (ball.cx - petX) ** 2 + (ball.cy - petY) ** 2;
+            if (distance < nearestDistance) {
+                nearest = ball;
+                nearestDistance = distance;
+            }
         }
-    });
+    }
+    if (nearest) {
+        pet.chase(nearest, canvas, removeBall);
+    }
 }

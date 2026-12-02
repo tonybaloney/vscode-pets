@@ -6,8 +6,14 @@ export interface IPetType {
     // Special methods for actions
     canSwipe: boolean;
     canChase: boolean;
+    readonly canAcquireBall: boolean;
     swipe(): void;
-    chase(ballState: BallState, canvas: HTMLCanvasElement): void;
+    readonly chaseTarget: BallState | undefined;
+    chase(
+        ballState: BallState,
+        canvas: HTMLCanvasElement,
+        removeBall: (ball: BallState) => void,
+    ): void;
     speed: number;
     climbSpeed: number;
     climbHeight: number;
@@ -339,21 +345,32 @@ export class ChaseState implements IState {
 
     nextFrame(): FrameResult {
         if (this.ballState.paused) {
-            return FrameResult.stateCancel; // Ball is already caught
+            return FrameResult.stateCancel;
         }
-        if (this.pet.left > this.ballState.cx) {
-            this.horizontalDirection = HorizontalDirection.left;
-            this.pet.positionLeft(this.pet.left - this.pet.speed);
-        } else {
-            this.horizontalDirection = HorizontalDirection.right;
-            this.pet.positionLeft(this.pet.left + this.pet.speed);
+        const halfWidth = this.pet.width / 2;
+        const maxLeft = Math.max(0, this.canvas.width - this.pet.width);
+        const destination = Math.max(
+            0,
+            Math.min(this.ballState.cx - halfWidth, maxLeft),
+        );
+        const offset = destination - this.pet.left;
+        if (offset !== 0) {
+            this.horizontalDirection =
+                offset < 0
+                    ? HorizontalDirection.left
+                    : HorizontalDirection.right;
+            const step = Math.min(Math.abs(offset), this.pet.speed);
+            const nextLeft = this.pet.left + Math.sign(offset) * step;
+            // A resize can leave the pet's current position outside the canvas.
+            this.pet.positionLeft(Math.max(0, Math.min(nextLeft, maxLeft)));
         }
 
+        const ballHeight = this.canvas.height - this.ballState.cy;
         if (
-            this.canvas.height - this.ballState.cy <
-                this.pet.width + this.pet.floor &&
-            this.ballState.cx < this.pet.left &&
-            this.pet.left < this.ballState.cx + 15
+            ballHeight >= this.pet.bottom &&
+            ballHeight <= this.pet.bottom + this.pet.width &&
+            Math.abs(this.ballState.cx - (this.pet.left + halfWidth)) <=
+                halfWidth
         ) {
             this.removeBall(this.ballState);
             return FrameResult.stateComplete;

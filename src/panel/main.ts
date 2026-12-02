@@ -20,11 +20,12 @@ import {
 import { PetElementState, PetPanelState } from './states';
 import { THEMES } from './themes';
 import {
+    chaseNearestBall,
     dynamicThrowOff,
     dynamicThrowOn,
     setMaxBalls,
     setupBallThrowing,
-    throwAndChase,
+    throwToolbarBall,
 } from './ball';
 import { DEFAULT_MAX_BALLS } from '../common/balls';
 
@@ -318,7 +319,7 @@ export function petPanelApp(
     setMaxBalls(maxBalls);
 
     if (throwBallWithMouse) {
-        dynamicThrowOn(allPets.pets);
+        dynamicThrowOn();
     } else {
         dynamicThrowOff();
     }
@@ -346,6 +347,7 @@ export function petPanelApp(
         if (windowLoaded) {
             allPets.seekNewFriends();
             allPets.pets.forEach((petItem) => {
+                chaseNearestBall(petItem.pet);
                 petItem.pet.nextFrame();
             });
             saveState(stateApi);
@@ -362,7 +364,7 @@ export function petPanelApp(
         switch (message.command) {
             case 'throw-with-mouse':
                 if (message.enabled) {
-                    dynamicThrowOn(allPets.pets);
+                    dynamicThrowOn();
                 } else {
                     dynamicThrowOff();
                 }
@@ -371,7 +373,7 @@ export function petPanelApp(
                 setMaxBalls(message.maxBalls);
                 break;
             case 'throw-ball':
-                throwAndChase(allPets.pets);
+                throwToolbarBall();
                 break;
             case 'spawn-pet':
                 allPets.push(

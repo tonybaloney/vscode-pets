@@ -2,7 +2,13 @@ import * as assert from 'assert';
 import { JSDOM } from 'jsdom';
 import { PetSize } from '../../common/types';
 import { Finley } from '../../panel/pets/finley';
-import { ChaseState, FrameResult } from '../../panel/states';
+import { ChaseState, FrameResult, States } from '../../panel/states';
+
+class TestFinley extends Finley {
+    randomizeSpeed(speed: number): number {
+        return speed;
+    }
+}
 
 suite('Multi-ball manager', () => {
     const modulePath = require.resolve('../../panel/ball');
@@ -52,6 +58,29 @@ suite('Multi-ball manager', () => {
         assert.deepStrictEqual(drawnCenters, expectedCenters);
     }
 
+    function createChasingPet(
+        name: string,
+        left: number,
+        speed = 2,
+        { size = PetSize.small, width = 30, floor = 0 } = {},
+    ) {
+        const image = document.createElement('img');
+        image.width = width;
+        const pet = new TestFinley(
+            image,
+            document.createElement('div'),
+            document.createElement('div'),
+            size,
+            left,
+            floor,
+            '/finley/blue',
+            floor,
+            name,
+            speed,
+        );
+        return { pet, image };
+    }
+
     setup(() => {
         dom = new JSDOM('<canvas id="ballCanvas"></canvas>');
         const fixture = dom.window.document.querySelector('canvas');
@@ -83,6 +112,7 @@ suite('Multi-ball manager', () => {
 
         let nextId = 0;
         mockGlobal('document', dom.window.document);
+        mockGlobal('window', dom.window);
         mockGlobal(
             'requestAnimationFrame',
             (callback: FrameRequestCallback) => {
@@ -294,24 +324,8 @@ suite('Multi-ball manager', () => {
     });
 
     test('Only the first pet catches a shared target and the other ball keeps moving', () => {
-        const createPet = (name: string) => {
-            const image = document.createElement('img');
-            image.width = 30;
-            return new Finley(
-                image,
-                document.createElement('div'),
-                document.createElement('div'),
-                PetSize.small,
-                50,
-                0,
-                '/finley/blue',
-                0,
-                name,
-                2,
-            );
-        };
-        const firstPet = createPet('First');
-        const secondPet = createPet('Second');
+        const { pet: firstPet } = createChasingPet('First', 50);
+        const { pet: secondPet } = createChasingPet('Second', 50);
         manager.setMaxBalls(2);
         const target = manager.spawnBall(
             firstPet.left + firstPet.speed / 2,
@@ -350,6 +364,192 @@ suite('Multi-ball manager', () => {
         assert.deepStrictEqual(drawnCenters, [[82, 60.6]]);
         assert.strictEqual(canvas.style.display, 'block');
         assert.strictEqual(frames.size, 1);
+    });
+
+    test('Eligible pets select different nearest balls and keep valid targets', () => {
+        manager.setMaxBalls(5);
+        const { pet: leftPet } = createChasingPet('Left', 20);
+        const { pet: rightPet } = createChasingPet('Right', 215);
+        const { pet: stillPet } = createChasingPet('Still', 20, 0);
+        const overhead = manager.spawnBall(35, 20, 0, 0);
+        const left = manager.spawnBall(48, 146, 0, 0);
+        const right = manager.spawnBall(232, 146, 0, 0);
+        manager.spawnBall(35, 135, 0, 0, true);
+
+        for (const pet of [leftPet, rightPet, stillPet]) {
+            manager.chaseNearestBall(pet);
+        }
+        assert.strictEqual(leftPet.chaseTarget, left);
+        assert.strictEqual(rightPet.chaseTarget, right);
+        assert.strictEqual(stillPet.chaseTarget, undefined);
+
+        const originalChase = leftPet.currentState;
+        manager.throwToolbarBall();
+        overhead.cx = 35;
+        overhead.cy = 135;
+        manager.chaseNearestBall(leftPet);
+        assert.strictEqual(leftPet.chaseTarget, left);
+        assert.strictEqual(leftPet.currentState, originalChase);
+    });
+
+    test('Pets reassign an evicted or removed target on the next targeting pass', () => {
+        manager.setMaxBalls(2);
+        const { pet } = createChasingPet('Finley', 20);
+        const oldest = manager.spawnBall(35, 100, 0, 0);
+        const remaining = manager.spawnBall(80, 100, 0, 0);
+        manager.chaseNearestBall(pet);
+        assert.strictEqual(pet.chaseTarget, oldest);
+
+        const newest = manager.spawnBall(120, 100, 0, 0);
+        assert.strictEqual(oldest.paused, true);
+        manager.chaseNearestBall(pet);
+        assert.strictEqual(pet.chaseTarget, remaining);
+
+        manager.removeBall(remaining);
+        manager.chaseNearestBall(pet);
+        assert.strictEqual(pet.chaseTarget, newest);
+
+        manager.removeBall(newest);
+        manager.chaseNearestBall(pet);
+        pet.nextFrame();
+        assert.strictEqual(pet.chaseTarget, undefined);
+        assert.notStrictEqual(pet.currentStateEnum, States.idleWithBall);
+    });
+
+    test('A restored chase without a live target resumes the pet’s normal state', () => {
+        const { pet } = createChasingPet('Finley', 20);
+        pet.recoverState({ currentStateEnum: States.chase });
+        manager.chaseNearestBall(pet);
+        pet.nextFrame();
+
+        assert.strictEqual(pet.chaseTarget, undefined);
+        assert.strictEqual(pet.currentStateEnum, pet.sequence.startingState);
+    });
+
+    test('A second pet reassigns after a shared target is caught', () => {
+        manager.setMaxBalls(2);
+        const { pet: first } = createChasingPet('First', 20);
+        const { pet: second } = createChasingPet('Second', 20);
+        const target = manager.spawnBall(35, canvas.height - 4, 0, 0);
+        const remaining = manager.spawnBall(120, canvas.height - 4, 0, 0);
+        manager.chaseNearestBall(first);
+        manager.chaseNearestBall(second);
+        assert.strictEqual(first.chaseTarget, target);
+        assert.strictEqual(second.chaseTarget, target);
+
+        first.nextFrame();
+        manager.chaseNearestBall(second);
+
+        assert.strictEqual(first.currentStateEnum, States.idleWithBall);
+        assert.strictEqual(second.chaseTarget, remaining);
+        assert.strictEqual(manager.activeBallCount(), 1);
+    });
+
+    for (const { edge, size, width, floor, radius } of [
+        { edge: 'left', size: PetSize.small, width: 30, floor: 24, radius: 3 },
+        {
+            edge: 'right',
+            size: PetSize.large,
+            width: 110,
+            floor: 60,
+            radius: 8,
+        },
+    ]) {
+        test(`An airborne ${edge}-edge ball keeps the pet in bounds and can be caught on the raised floor`, () => {
+            canvas.width = 300;
+            canvas.height = 240;
+            manager.setupBallThrowing(canvas.id, size, floor);
+            const boundary = edge === 'left' ? 0 : canvas.width - width;
+            const inward = edge === 'left' ? 1 : -1;
+            const { pet } = createChasingPet(
+                'Finley',
+                boundary + 5 * inward,
+                2,
+                {
+                    size,
+                    width,
+                    floor,
+                },
+            );
+            const ball = manager.spawnBall(
+                edge === 'left' ? radius : canvas.width - radius,
+                20,
+                0,
+                0,
+            );
+            manager.chaseNearestBall(pet);
+
+            for (const distance of [3, 1, 0, 0]) {
+                pet.nextFrame();
+                assert.strictEqual(pet.left, boundary + distance * inward);
+                assert.strictEqual(pet.chaseTarget, ball);
+                assert.strictEqual(manager.activeBallCount(), 1);
+            }
+
+            ball.cy = canvas.height - floor - radius;
+            pet.nextFrame();
+            assert.strictEqual(pet.left, boundary);
+            assert.strictEqual(manager.activeBallCount(), 0);
+            assert.strictEqual(pet.currentStateEnum, States.idleWithBall);
+        });
+    }
+
+    test('A canvas narrower than the pet keeps its chase position at zero', () => {
+        canvas.width = 20;
+        const { pet } = createChasingPet('Finley', 12);
+        const ball = manager.spawnBall(4, 20, 0, 0);
+        manager.chaseNearestBall(pet);
+        pet.nextFrame();
+        assert.strictEqual(pet.left, 0);
+        assert.strictEqual(pet.chaseTarget, ball);
+
+        ball.cy = canvas.height - 4;
+        pet.nextFrame();
+        assert.strictEqual(pet.left, 0);
+        assert.strictEqual(manager.activeBallCount(), 0);
+    });
+
+    test('A pet finishes each caught-ball animation and clears stationary floor balls without new throws', () => {
+        manager.setMaxBalls(2);
+        const { pet, image } = createChasingPet('Finley', 20);
+        const first = manager.spawnBall(35, canvas.height - 4, 0, 0);
+        const second = manager.spawnBall(85, canvas.height - 4, 0, 0);
+        const tick = () => {
+            manager.chaseNearestBall(pet);
+            pet.nextFrame();
+        };
+
+        tick();
+        assert.strictEqual(first.paused, true);
+        assert.strictEqual(manager.activeBallCount(), 1);
+        assert.strictEqual(pet.currentStateEnum, States.idleWithBall);
+        for (let frame = 0; frame < 30; frame++) {
+            tick();
+            assert.ok(image.src.endsWith('blue_with_ball_8fps.gif'));
+            assert.strictEqual(pet.chaseTarget, undefined);
+            assert.strictEqual(manager.activeBallCount(), 1);
+        }
+        tick();
+        assert.notStrictEqual(pet.currentStateEnum, States.idleWithBall);
+        tick();
+        assert.strictEqual(pet.chaseTarget, second);
+        for (
+            let frame = 0;
+            frame < 30 && manager.activeBallCount() > 0;
+            frame++
+        ) {
+            tick();
+        }
+        assert.strictEqual(second.paused, true);
+        assert.strictEqual(manager.activeBallCount(), 0);
+        assert.strictEqual(pet.currentStateEnum, States.idleWithBall);
+        assert.strictEqual(canvas.style.display, 'none');
+        for (let frame = 0; frame < 32; frame++) {
+            tick();
+        }
+        assert.strictEqual(pet.chaseTarget, undefined);
+        assert.notStrictEqual(pet.currentStateEnum, States.idleWithBall);
+        assert.ok(!image.src.endsWith('blue_with_ball_8fps.gif'));
     });
 
     test('A held ball renders without moving and release applies its velocity', () => {

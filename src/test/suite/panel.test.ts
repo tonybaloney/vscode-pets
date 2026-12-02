@@ -22,6 +22,7 @@ import { PetElementState, PetPanelState, States } from '../../panel/states';
 import {
     activeBallCount,
     clearBalls,
+    removeBall,
     setupBallThrowing,
     spawnBall,
 } from '../../panel/ball';
@@ -491,7 +492,7 @@ suite('Finley Test Suite', () => {
                 0,
             );
             assert.strictEqual(activeBallCount(), 1);
-            pet.chase(ball, canvas);
+            pet.chase(ball, canvas, removeBall);
             pet.nextFrame();
             assert.ok(image.src.endsWith('blue_run_8fps.gif'));
             assert.strictEqual(ball.paused, true);
@@ -505,7 +506,7 @@ suite('Finley Test Suite', () => {
                 pet.nextFrame();
             }
             assert.notStrictEqual(pet.currentStateEnum, States.idleWithBall);
-            pet.chase(ball, canvas);
+            pet.chase(ball, canvas, removeBall);
             pet.nextFrame();
             assert.notStrictEqual(pet.currentStateEnum, States.chase);
         } finally {
