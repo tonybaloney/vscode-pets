@@ -1,6 +1,8 @@
 import * as assert from 'assert';
 import { JSDOM } from 'jsdom';
 import { PetSize } from '../../common/types';
+import { Finley } from '../../panel/pets/finley';
+import { ChaseState, FrameResult } from '../../panel/states';
 
 suite('Multi-ball manager', () => {
     const modulePath = require.resolve('../../panel/ball');
@@ -289,6 +291,65 @@ suite('Multi-ball manager', () => {
         assert.strictEqual(clearCount, 1);
         assert.strictEqual(frames.size, 1);
         assert.deepStrictEqual([first.cx, second.cx, third.cx], [52, 66, 93]);
+    });
+
+    test('Only the first pet catches a shared target and the other ball keeps moving', () => {
+        const createPet = (name: string) => {
+            const image = document.createElement('img');
+            image.width = 30;
+            return new Finley(
+                image,
+                document.createElement('div'),
+                document.createElement('div'),
+                PetSize.small,
+                50,
+                0,
+                '/finley/blue',
+                0,
+                name,
+                2,
+            );
+        };
+        const firstPet = createPet('First');
+        const secondPet = createPet('Second');
+        manager.setMaxBalls(2);
+        const target = manager.spawnBall(
+            firstPet.left + firstPet.speed / 2,
+            canvas.height,
+            1,
+            0,
+        );
+        const survivor = manager.spawnBall(80, 60, 2, 0);
+        secondPet.positionLeft(target.cx - secondPet.speed / 2);
+        const firstChase = new ChaseState(
+            firstPet,
+            target,
+            canvas,
+            manager.removeBall,
+        );
+        const secondChase = new ChaseState(
+            secondPet,
+            target,
+            canvas,
+            manager.removeBall,
+        );
+
+        assert.strictEqual(firstChase.nextFrame(), FrameResult.stateComplete);
+        assert.strictEqual(manager.activeBallCount(), 1);
+        assert.strictEqual(target.paused, true);
+        assert.strictEqual(survivor.paused, false);
+        assert.strictEqual(canvas.style.display, 'block');
+        assert.strictEqual(secondChase.nextFrame(), FrameResult.stateCancel);
+        assert.strictEqual(manager.activeBallCount(), 1);
+        assertRedraw([[80, 60]]);
+
+        drawnCenters = [];
+        advanceFrame(50);
+
+        assert.strictEqual(survivor.cx, 82);
+        assert.deepStrictEqual(drawnCenters, [[82, 60.6]]);
+        assert.strictEqual(canvas.style.display, 'block');
+        assert.strictEqual(frames.size, 1);
     });
 
     test('A held ball renders without moving and release applies its velocity', () => {

@@ -1,4 +1,5 @@
 import { PetColor, PetSize, PetSpeed } from '../common/types';
+import { removeBall } from './ball';
 import { IPetType } from './states';
 import { ISequenceTree } from './sequences';
 import {
@@ -264,7 +265,7 @@ export abstract class BasePetType implements IPetType {
 
     chase(ballState: BallState, canvas: HTMLCanvasElement) {
         this.currentStateEnum = States.chase;
-        this.currentState = new ChaseState(this, ballState, canvas);
+        this.currentState = new ChaseState(this, ballState, canvas, removeBall);
     }
 
     faceLeft() {

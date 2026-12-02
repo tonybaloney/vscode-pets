@@ -1,5 +1,5 @@
 import { PetSize } from '../common/types';
-import { PetElement } from './pets';
+import type { PetElement } from './pets';
 import { BallState } from './states';
 import { clampMaxBalls, DEFAULT_MAX_BALLS } from '../common/balls';
 

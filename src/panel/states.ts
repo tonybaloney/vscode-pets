@@ -330,6 +330,7 @@ export class ChaseState implements IState {
         pet: IPetType,
         ballState: BallState,
         canvas: HTMLCanvasElement,
+        private readonly removeBall: (ball: BallState) => void,
     ) {
         this.pet = pet;
         this.ballState = ballState;
@@ -354,9 +355,7 @@ export class ChaseState implements IState {
             this.ballState.cx < this.pet.left &&
             this.pet.left < this.ballState.cx + 15
         ) {
-            // hide ball
-            this.canvas.style.display = 'none';
-            this.ballState.paused = true;
+            this.removeBall(this.ballState);
             return FrameResult.stateComplete;
         }
         return FrameResult.stateContinue;
