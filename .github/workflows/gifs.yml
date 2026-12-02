@@ -2,9 +2,9 @@ name: Verify Gifs Filename
 
 on:
     push:
-        branches: [main]
+        branches: [main, multiple-balls]
     pull_request:
-        branches: [main]
+        branches: [main, multiple-balls]
 
 jobs:
     build:
