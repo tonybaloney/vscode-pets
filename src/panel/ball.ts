@@ -240,8 +240,60 @@ function updateBallPosition(ball: BallState, canvas: HTMLCanvasElement): void {
     ball.cy += ball.vy;
 }
 
+function clampLaunchCoordinate(position: number, extent: number): number {
+    if (!Number.isFinite(extent) || extent <= 0) {
+        return position;
+    }
+    const inset = Math.min(ballRadius, extent / 2);
+    return Math.max(inset, Math.min(position, extent - inset));
+}
+
+function toolbarLaunchX(preferred: number, width: number): number {
+    const anchor = clampLaunchCoordinate(preferred, width);
+    const survivors = activeBalls.slice(
+        Math.max(0, activeBalls.length - getMaxBalls() + 1),
+    );
+    if (survivors.length === 0 || !Number.isFinite(width) || width <= 0) {
+        return anchor;
+    }
+
+    const diameter = 2 * ballRadius;
+    const left = clampLaunchCoordinate(0, width);
+    const right = clampLaunchCoordinate(width, width);
+    const centers = survivors.map((ball) => ball.cx).sort((a, b) => a - b);
+    const candidates = [anchor, left, right];
+    for (const [index, center] of centers.entries()) {
+        candidates.push(center - diameter, center + diameter);
+        if (index > 0) {
+            // The midpoint gives the most clearance when the gap is too small.
+            candidates.push((centers[index - 1] + center) / 2);
+        }
+    }
+
+    let launch = anchor;
+    let bestClearance = 0;
+    for (const candidate of candidates) {
+        const x = Math.max(left, Math.min(candidate, right));
+        const clearance = Math.min(
+            diameter,
+            ...centers.map((center) => Math.abs(center - x)),
+        );
+        if (
+            clearance > bestClearance ||
+            (clearance === bestClearance &&
+                Math.abs(x - anchor) < Math.abs(launch - anchor))
+        ) {
+            launch = x;
+            bestClearance = clearance;
+        }
+    }
+    return launch;
+}
+
 export function throwAndChase(pets: PetElement[]) {
-    const ball = spawnBall(100, 100, 4, 5);
+    const x = toolbarLaunchX(100, canvas?.width ?? 0);
+    const y = clampLaunchCoordinate(100, canvas?.height ?? 0);
+    const ball = spawnBall(x, y, 4, 5);
     // Chase target selection may change with the multi-ball chase work (#974).
     pets.forEach((petEl) => {
         if (petEl.pet.canChase && canvas) {

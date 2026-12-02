@@ -32,8 +32,10 @@ function withToolbarPanel(
         throwBall: () => number;
         advanceFrame: () => void;
         drawnX: number[];
+        drawnY: number[];
         window: JSDOM['window'];
     }) => void,
+    viewport = { width: 1024, height: 768 },
 ): void {
     const dom = new JSDOM(`
         <canvas id="ballCanvas"></canvas>
@@ -42,9 +44,14 @@ function withToolbarPanel(
         <div id="background"></div>
     `);
     const { window } = dom;
+    Object.defineProperties(window, {
+        innerWidth: { value: viewport.width },
+        innerHeight: { value: viewport.height },
+    });
     const canvas = window.document.querySelector('canvas');
     assert.ok(canvas);
     const drawnX: number[] = [];
+    const drawnY: number[] = [];
     Object.defineProperty(canvas, 'getContext', {
         value: () => context,
     });
@@ -52,10 +59,12 @@ function withToolbarPanel(
         canvas,
         clearRect: () => {
             drawnX.length = 0;
+            drawnY.length = 0;
         },
         beginPath: () => {},
-        arc: (x: number) => {
+        arc: (x: number, y: number) => {
             drawnX.push(x);
+            drawnY.push(y);
         },
         fill: () => {},
     };
@@ -138,6 +147,7 @@ function withToolbarPanel(
                 }
             },
             drawnX,
+            drawnY,
             window,
         });
     } finally {
@@ -208,23 +218,99 @@ suite('Toolbar ball integration', () => {
             advanceFrame();
             assert.strictEqual(throwBall(), 3);
             advanceFrame();
-            assert.deepStrictEqual(drawnX, [112, 108, 104]);
+            assert.deepStrictEqual(drawnX, [112, 104, 96]);
 
             assert.strictEqual(throwBall(), 3);
-            assert.deepStrictEqual(drawnX, [108, 104, 100]);
+            assert.deepStrictEqual(drawnX, [104, 96, 88]);
         });
     });
 
+    test('Rapid toolbar throws stay distinguishable before and after a physics frame', () => {
+        withToolbarPanel(5, ({ throwBall, advanceFrame, drawnX }) => {
+            assert.strictEqual(throwBall(), 1);
+            assert.deepStrictEqual(drawnX, [100]);
+            for (const count of [2, 3, 4, 5]) {
+                assert.strictEqual(throwBall(), count);
+            }
+            assert.deepStrictEqual(drawnX, [100, 92, 108, 84, 116]);
+
+            assert.strictEqual(throwBall(), 5);
+            assert.deepStrictEqual(drawnX, [92, 108, 84, 116, 100]);
+
+            advanceFrame();
+            assert.deepStrictEqual(drawnX, [96, 112, 88, 120, 104]);
+        });
+    });
+
+    test('A narrow canvas keeps rapid throws in bounds and reuses the evicted position', () => {
+        withToolbarPanel(
+            3,
+            ({ throwBall, drawnX, drawnY }) => {
+                assert.strictEqual(throwBall(), 1);
+                assert.deepStrictEqual(drawnX, [24]);
+                assert.strictEqual(throwBall(), 2);
+                assert.strictEqual(throwBall(), 3);
+                assert.deepStrictEqual(drawnX, [24, 16, 8]);
+                assert.deepStrictEqual(drawnY, [36, 36, 36]);
+
+                assert.strictEqual(throwBall(), 3);
+                assert.deepStrictEqual(drawnX, [16, 8, 24]);
+            },
+            { width: 28, height: 40 },
+        );
+    });
+
+    test('A cramped canvas uses the widest remaining gap when balls must overlap', () => {
+        withToolbarPanel(
+            3,
+            ({ throwBall, drawnX }) => {
+                throwBall();
+                throwBall();
+                assert.strictEqual(throwBall(), 3);
+                assert.deepStrictEqual(drawnX, [16, 8, 12]);
+            },
+            { width: 20, height: 110 },
+        );
+    });
+
+    test('A canvas smaller than a ball centers the throw on each axis', () => {
+        withToolbarPanel(
+            2,
+            ({ throwBall, drawnX, drawnY }) => {
+                throwBall();
+                assert.strictEqual(throwBall(), 2);
+                assert.deepStrictEqual(drawnX, [3, 3]);
+                assert.deepStrictEqual(drawnY, [2, 2]);
+            },
+            { width: 6, height: 4 },
+        );
+    });
+
+    test('A zero-sized canvas uses finite default launch coordinates', () => {
+        withToolbarPanel(
+            2,
+            ({ throwBall, drawnX, drawnY }) => {
+                throwBall();
+                assert.strictEqual(throwBall(), 2);
+                assert.deepStrictEqual(drawnX, [100, 100]);
+                assert.deepStrictEqual(drawnY, [100, 100]);
+            },
+            { width: 0, height: 0 },
+        );
+    });
+
     test('At maxBalls one, a second toolbar throw replaces the first', () => {
-        withToolbarPanel(1, ({ throwBall, advanceFrame, drawnX }) => {
+        withToolbarPanel(1, ({ throwBall, advanceFrame, drawnX, drawnY }) => {
             assert.strictEqual(throwBall(), 1);
             advanceFrame();
             assert.deepStrictEqual(drawnX, [104]);
 
             assert.strictEqual(throwBall(), 1);
             assert.deepStrictEqual(drawnX, [100]);
+            assert.deepStrictEqual(drawnY, [100]);
             advanceFrame();
             assert.deepStrictEqual(drawnX, [104]);
+            assert.deepStrictEqual(drawnY, [105.6]);
         });
     });
 });
