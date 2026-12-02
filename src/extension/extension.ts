@@ -582,7 +582,11 @@ export function activate(context: vscode.ExtensionContext) {
             }
             if (panel) {
                 // Create QuickPick items with proper icon paths
-                const quickPickItems = await Promise.all(
+                const quickPickItems: Array<
+                    localize.TranslatedQuickPickItem<PetType | 'ball'> & {
+                        iconPath: vscode.ThemeIcon | vscode.Uri;
+                    }
+                > = await Promise.all(
                     localize
                         .stringListAsQuickPickItemList<PetType>(ALL_PETS)
                         .map(async (qpi) => ({
@@ -590,6 +594,11 @@ export function activate(context: vscode.ExtensionContext) {
                             iconPath: await getPetIconPath(qpi.value),
                         })),
                 );
+                quickPickItems.push({
+                    label: vscode.l10n.t('Ball'),
+                    value: 'ball',
+                    iconPath: new vscode.ThemeIcon('circle-outline'),
+                });
 
                 const selectedPetType = await vscode.window.showQuickPick(
                     quickPickItems,
@@ -603,8 +612,15 @@ export function activate(context: vscode.ExtensionContext) {
                     );
                     return;
                 }
+                const petType = selectedPetType.value;
+                if (petType === 'ball') {
+                    await vscode.commands.executeCommand(
+                        'vscode-pets.throw-ball',
+                    );
+                    return;
+                }
                 var petColor: PetColor = DEFAULT_COLOR;
-                const possibleColors = availableColors(selectedPetType.value);
+                const possibleColors = availableColors(petType);
 
                 if (possibleColors.length > 1) {
                     const colorQuickPickItems = await Promise.all(
@@ -615,7 +631,7 @@ export function activate(context: vscode.ExtensionContext) {
                             .map(async (qpi) => ({
                                 ...qpi,
                                 iconPath: await getPetIconPath(
-                                    selectedPetType.value,
+                                    petType,
                                     qpi.value,
                                 ),
                             })),
@@ -648,11 +664,11 @@ export function activate(context: vscode.ExtensionContext) {
                 const name = await vscode.window.showInputBox({
                     placeHolder: vscode.l10n.t('Leave blank for a random name'),
                     prompt: vscode.l10n.t('Name your pet'),
-                    value: randomName(selectedPetType.value),
+                    value: randomName(petType),
                 });
                 const spec = new PetSpecification(
                     petColor,
-                    selectedPetType.value,
+                    petType,
                     getConfiguredSize(),
                     name,
                 );
@@ -1318,6 +1334,15 @@ class PetWebviewViewProvider extends PetWebviewContainer {
 
     resolveWebviewView(webviewView: vscode.WebviewView): void | Thenable<void> {
         this._webviewView = webviewView;
+        webviewView.onDidDispose(
+            () => {
+                if (this._webviewView === webviewView) {
+                    this._webviewView = undefined;
+                }
+            },
+            null,
+            this._disposables,
+        );
 
         webviewView.webview.options = getWebviewOptions(this._extensionUri);
         webviewView.webview.html = this._getHtmlForWebview(webviewView.webview);
@@ -1332,6 +1357,12 @@ class PetWebviewViewProvider extends PetWebviewContainer {
     public tick() {
         if (this._webviewView) {
             void this.getWebview().postMessage({ command: 'tick' });
+        }
+    }
+
+    public throwBall(): void {
+        if (this._webviewView) {
+            super.throwBall();
         }
     }
 
