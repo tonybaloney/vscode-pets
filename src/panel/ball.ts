@@ -10,6 +10,7 @@ const gravity: number = 0.6,
 let then: number = 0; // last draw
 const activeBalls: BallState[] = [];
 let animationFrame: number | undefined;
+let draggedBall: BallState | undefined;
 
 var canvas: HTMLCanvasElement | null;
 var ballRadius: number;
@@ -63,6 +64,9 @@ export function setupBallThrowing(
 function removeOldestBalls(count: number): void {
     for (const ball of activeBalls.splice(0, count)) {
         ball.paused = true;
+        if (ball === draggedBall) {
+            resetDrag();
+        }
     }
 }
 
@@ -136,6 +140,9 @@ export function removeBall(ball: BallState): void {
     }
     ball.paused = true;
     activeBalls.splice(index, 1);
+    if (ball === draggedBall) {
+        resetDrag();
+    }
     drawBalls();
     updateAnimation();
 }
@@ -147,11 +154,13 @@ export function dynamicThrowOn() {
     let endMouseY: number;
     console.log('Enabling dynamic throw');
     window.onmousedown = (e) => {
+        cancelDrag();
         endMouseX = e.clientX;
         endMouseY = e.clientY;
         startMouseX = e.clientX;
         startMouseY = e.clientY;
         const held = spawnBall(e.clientX, e.clientY, 0, 0, true);
+        draggedBall = held;
 
         window.onmousemove = (ev) => {
             ev.preventDefault();
@@ -165,18 +174,33 @@ export function dynamicThrowOn() {
         };
         window.onmouseup = (ev) => {
             ev.preventDefault();
-            window.onmouseup = null;
-            window.onmousemove = null;
+            resetDrag();
 
             releaseBall(held, endMouseX - startMouseX, endMouseY - startMouseY);
         };
     };
 }
 
+/** Detaches the current drag without changing any balls. */
+function resetDrag(): void {
+    window.onmouseup = null;
+    window.onmousemove = null;
+    draggedBall = undefined;
+}
+
+/** Cancels only the held ball; released balls keep moving. */
+function cancelDrag(): void {
+    const held = draggedBall;
+    resetDrag();
+    if (held) {
+        removeBall(held);
+    }
+}
+
 export function dynamicThrowOff() {
     console.log('Disabling dynamic throw');
     window.onmousedown = null;
-    clearBalls();
+    cancelDrag();
 }
 
 function updateAnimation(): void {

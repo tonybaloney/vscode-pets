@@ -178,6 +178,76 @@ function withToolbarPanel(
 }
 
 suite('Toolbar ball integration', () => {
+    for (const maxBalls of [1, 3]) {
+        test(`Mouse and command throws share capacity ${maxBalls} through panel messages`, () => {
+            withToolbarPanel(
+                maxBalls,
+                ({ throwBall, advanceFrame, drawnX, window }) => {
+                    const enableMouse = (enabled: boolean) => {
+                        window.dispatchEvent(
+                            new window.MessageEvent('message', {
+                                data: { command: 'throw-with-mouse', enabled },
+                            }),
+                        );
+                    };
+                    const mouse = (type: string, x = 50) => {
+                        window.dispatchEvent(
+                            new window.MouseEvent(type, {
+                                clientX: x,
+                                clientY: 50,
+                            }),
+                        );
+                    };
+                    enableMouse(true);
+                    throwBall();
+                    mouse('mousedown');
+                    mouse('mousemove', 60);
+                    assert.deepStrictEqual(
+                        drawnX,
+                        maxBalls === 1 ? [60] : [100, 60],
+                    );
+                    advanceFrame();
+                    assert.deepStrictEqual(
+                        drawnX,
+                        maxBalls === 1 ? [60] : [104, 60],
+                    );
+                    throwBall();
+                    if (maxBalls === 1) {
+                        assert.strictEqual(window.onmousemove, null);
+                        assert.strictEqual(window.onmouseup, null);
+                    }
+                    mouse('mouseup');
+                    advanceFrame();
+                    assert.deepStrictEqual(
+                        drawnX,
+                        maxBalls === 1 ? [104] : [108, 70, 100],
+                    );
+
+                    mouse('mousedown');
+                    enableMouse(false);
+                    assert.strictEqual(window.onmousedown, null);
+                    assert.strictEqual(window.onmousemove, null);
+                    assert.strictEqual(window.onmouseup, null);
+                    assert.deepStrictEqual(
+                        drawnX,
+                        maxBalls === 1 ? [] : [70, 100],
+                    );
+                    mouse('mousemove', 90);
+                    mouse('mouseup');
+                    enableMouse(true);
+                    enableMouse(true);
+                    mouse('mousedown');
+                    mouse('mouseup');
+                    advanceFrame();
+                    assert.deepStrictEqual(
+                        drawnX,
+                        maxBalls === 1 ? [50] : [80, 104, 50],
+                    );
+                },
+            );
+        });
+    }
+
     test('The petsView circle throws a ball and the plus spawns a pet', () => {
         const manifest: ToolbarManifest = JSON.parse(
             readFileSync(

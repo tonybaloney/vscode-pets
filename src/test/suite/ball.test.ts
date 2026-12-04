@@ -157,6 +157,145 @@ suite('Multi-ball manager', () => {
         }
     });
 
+    function mouse(type: string, x = 50, y = 50): void {
+        window.dispatchEvent(
+            new dom.window.MouseEvent(type, { clientX: x, clientY: y }),
+        );
+    }
+
+    function assertDragFinished(): void {
+        assert.strictEqual(window.onmousemove, null);
+        assert.strictEqual(window.onmouseup, null);
+    }
+
+    test('Mouse dragging replaces the previous ball at capacity one and releases with the last movement', () => {
+        const previous = manager.spawnBall(80, 60, 2, 0);
+        manager.dynamicThrowOn();
+        mouse('mousedown');
+        assert.strictEqual(previous.paused, true);
+        assert.strictEqual(manager.activeBallCount(), 1);
+        assert.strictEqual(frames.size, 0);
+        mouse('mousemove', 60, 55);
+        mouse('mousemove', 64, 57);
+        assertRedraw([[64, 57]]);
+        mouse('mouseup', 64, 57);
+        assertDragFinished();
+        advanceFrame(50);
+        assertRedraw([[68, 59.6]]);
+    });
+
+    test('Dragging moves only the held ball while other balls keep animating', () => {
+        manager.setMaxBalls(3);
+        const moving = manager.spawnBall(80, 60, 2, 0);
+        manager.dynamicThrowOn();
+        mouse('mousedown');
+        mouse('mousemove', 60, 55);
+        assertRedraw([
+            [80, 60],
+            [60, 55],
+        ]);
+        advanceFrame(50);
+        assertRedraw([
+            [82, 60.6],
+            [60, 55],
+        ]);
+        assert.strictEqual(moving.paused, false);
+        assert.strictEqual(frames.size, 1);
+        const { pet } = createChasingPet('Mouse', 45);
+        manager.chaseNearestBall(pet);
+        assert.strictEqual(pet.chaseTarget, moving);
+        mouse('mouseup');
+        assertDragFinished();
+        assert.strictEqual(frames.size, 1);
+    });
+
+    test('Releasing without movement starts with zero velocity and allows automatic targeting', () => {
+        manager.dynamicThrowOn();
+        mouse('mousedown');
+        const { pet } = createChasingPet('Mouse', 45);
+        manager.chaseNearestBall(pet);
+        assert.strictEqual(Boolean(pet.chaseTarget), false);
+        mouse('mouseup');
+        manager.chaseNearestBall(pet);
+        assert.ok(pet.chaseTarget);
+        assert.strictEqual(pet.chaseTarget.vx, 0);
+        assert.strictEqual(pet.chaseTarget.vy, 0);
+        advanceFrame(50);
+        assertRedraw([[50, 50.6]]);
+    });
+
+    test('Disabling during a drag removes only the held ball and re-enabling starts fresh', () => {
+        manager.setMaxBalls(5);
+        const moving = manager.spawnBall(80, 60, 2, 0);
+        manager.dynamicThrowOn();
+        mouse('mousedown');
+        mouse('mousemove', 70, 65);
+        manager.dynamicThrowOff();
+        assertDragFinished();
+        assert.strictEqual(window.onmousedown, null);
+        assert.strictEqual(manager.activeBallCount(), 1);
+        assert.strictEqual(moving.paused, false);
+        mouse('mousemove', 90, 90);
+        mouse('mouseup');
+        mouse('mousedown');
+        assertRedraw([[80, 60]]);
+        advanceFrame(50);
+        assertRedraw([[82, 60.6]]);
+        manager.dynamicThrowOff();
+        manager.dynamicThrowOn();
+        manager.dynamicThrowOn();
+        mouse('mousedown');
+        assert.strictEqual(manager.activeBallCount(), 2);
+        mouse('mouseup');
+        assertDragFinished();
+        advanceFrame(50);
+        assertRedraw([
+            [84, 60.6 + 1.2],
+            [50, 50.6],
+        ]);
+        manager.dynamicThrowOff();
+        assert.strictEqual(manager.activeBallCount(), 2);
+    });
+
+    test('A second mouse-down cancels the previous drag without leaving an orphaned ball', () => {
+        manager.setMaxBalls(5);
+        manager.dynamicThrowOn();
+        mouse('mousedown');
+        mouse('mousedown', 70, 60);
+        assert.strictEqual(manager.activeBallCount(), 1);
+        mouse('mouseup');
+        advanceFrame(50);
+        assertRedraw([[70, 60.6]]);
+    });
+
+    for (const removal of ['command', 'capacity', 'clear']) {
+        test(`Removing a held ball via ${removal} immediately clears drag handlers`, () => {
+            manager.setMaxBalls(2);
+            manager.dynamicThrowOn();
+            mouse('mousedown');
+            manager.throwToolbarBall();
+            if (removal === 'command') {
+                manager.throwToolbarBall();
+            } else if (removal === 'capacity') {
+                manager.setMaxBalls(1);
+            } else {
+                manager.clearBalls();
+            }
+            assertDragFinished();
+            const count = manager.activeBallCount();
+            mouse('mousemove', 90, 90);
+            mouse('mouseup');
+            assert.strictEqual(manager.activeBallCount(), count);
+            manager.dynamicThrowOff();
+            assert.strictEqual(manager.activeBallCount(), count);
+            manager.dynamicThrowOn();
+            mouse('mousedown', 60, 60);
+            mouse('mouseup');
+            assertDragFinished();
+            assert.ok(frames.size > 0);
+        });
+    }
+
     test('At capacity one, a new ball replaces the previous ball', () => {
         manager.setMaxBalls(1);
         const first = manager.spawnBall(50, 50, 1, 0);
