@@ -5,10 +5,10 @@ name: CI
 
 on:
     push:
-        branches: [main, multiple-balls]
+        branches: [main]
         tags: ["*.*.*"]
     pull_request:
-        branches: [main, multiple-balls]
+        branches: [main]
 
 jobs:
     build:
