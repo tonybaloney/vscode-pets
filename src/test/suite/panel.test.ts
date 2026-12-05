@@ -18,12 +18,14 @@ import {
     ALL_SCALES,
     PetSpeed,
 } from '../../common/types';
+import { PetElementState, PetPanelState, States } from '../../panel/states';
 import {
-    BallState,
-    PetElementState,
-    PetPanelState,
-    States,
-} from '../../panel/states';
+    activeBallCount,
+    clearBalls,
+    removeBall,
+    setupBallThrowing,
+    spawnBall,
+} from '../../panel/ball';
 import * as pets from '../../panel/pets';
 import { randomName } from '../../common/names';
 import { clampMaxBalls } from '../../common/balls';
@@ -457,24 +459,66 @@ suite('Finley Test Suite', () => {
 
     test('Dribbles after catching a ball, and handles cancelled chases', () => {
         const { pet, image } = createFinley();
-        const canvas = document.createElement('canvas');
-        canvas.height = 100;
-        const ball = new BallState(pet.left + pet.speed / 2, 100, 0, 0);
-        pet.chase(ball, canvas);
-        pet.nextFrame();
-        assert.ok(image.src.endsWith('blue_run_8fps.gif'));
-        assert.strictEqual(ball.paused, true);
-        assert.strictEqual(canvas.style.display, 'none');
-        assert.strictEqual(pet.currentStateEnum, States.idleWithBall);
-        pet.nextFrame();
-        assert.ok(image.src.endsWith('blue_with_ball_8fps.gif'));
-        for (let frame = 0; frame < 30; frame++) {
-            pet.nextFrame();
+        const canvas = document.querySelector<HTMLCanvasElement>('#ballCanvas');
+        assert.ok(canvas);
+        const cancelledFrames: number[] = [];
+        const mocks = {
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame: (id: number) => {
+                cancelledFrames.push(id);
+            },
+        };
+        const originals = Object.keys(mocks).map(
+            (name) =>
+                [
+                    name,
+                    Object.getOwnPropertyDescriptor(globalThis, name),
+                ] as const,
+        );
+        for (const [name, value] of Object.entries(mocks)) {
+            Object.defineProperty(globalThis, name, {
+                configurable: true,
+                writable: true,
+                value,
+            });
         }
-        assert.notStrictEqual(pet.currentStateEnum, States.idleWithBall);
-        pet.chase(ball, canvas);
-        pet.nextFrame();
-        assert.notStrictEqual(pet.currentStateEnum, States.chase);
+
+        try {
+            setupBallThrowing(canvas.id, PetSize.large, 0);
+            const ball = spawnBall(
+                pet.left + pet.speed / 2,
+                canvas.height,
+                0,
+                0,
+            );
+            assert.strictEqual(activeBallCount(), 1);
+            pet.chase(ball, canvas, removeBall);
+            pet.nextFrame();
+            assert.ok(image.src.endsWith('blue_run_8fps.gif'));
+            assert.strictEqual(ball.paused, true);
+            assert.strictEqual(activeBallCount(), 0);
+            assert.strictEqual(canvas.style.display, 'none');
+            assert.deepStrictEqual(cancelledFrames, [1]);
+            assert.strictEqual(pet.currentStateEnum, States.idleWithBall);
+            pet.nextFrame();
+            assert.ok(image.src.endsWith('blue_with_ball_8fps.gif'));
+            for (let frame = 0; frame < 30; frame++) {
+                pet.nextFrame();
+            }
+            assert.notStrictEqual(pet.currentStateEnum, States.idleWithBall);
+            pet.chase(ball, canvas, removeBall);
+            pet.nextFrame();
+            assert.notStrictEqual(pet.currentStateEnum, States.chase);
+        } finally {
+            clearBalls();
+            for (const [name, descriptor] of originals) {
+                if (descriptor) {
+                    Object.defineProperty(globalThis, name, descriptor);
+                } else {
+                    Reflect.deleteProperty(globalThis, name);
+                }
+            }
+        }
     });
 
     test('Plays chase with friends and returns to normal behavior', () => {

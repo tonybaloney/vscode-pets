@@ -1,6 +1,5 @@
 import { PetSize } from '../common/types';
-import { PetElement } from './pets';
-import { BallState } from './states';
+import { BallState, IPetType } from './states';
 import { clampMaxBalls, DEFAULT_MAX_BALLS } from '../common/balls';
 
 /// Bouncing ball components, credit https://stackoverflow.com/a/29982343
@@ -9,7 +8,8 @@ const gravity: number = 0.6,
     traction: number = 0.8,
     interval: number = 1000 / 24; // msec for single frame
 let then: number = 0; // last draw
-var ballState: BallState;
+const activeBalls: BallState[] = [];
+let animationFrame: number | undefined;
 
 var canvas: HTMLCanvasElement | null;
 var ballRadius: number;
@@ -21,6 +21,11 @@ let maxBalls: number = DEFAULT_MAX_BALLS;
 
 export function setMaxBalls(n: number): void {
     maxBalls = clampMaxBalls(n);
+    if (activeBalls.length > maxBalls) {
+        removeOldestBalls(activeBalls.length - maxBalls);
+        drawBalls();
+        updateAnimation();
+    }
 }
 
 export function getMaxBalls(): number {
@@ -49,11 +54,17 @@ export function setupBallThrowing(
     canvas = document.getElementById(canvasName) as HTMLCanvasElement;
     ballRadius = calculateBallRadius(petSize);
     floor = floor_;
+    if (activeBalls.length > 0) {
+        drawBalls();
+        updateAnimation();
+    }
 }
 
-// ---- TEMPORARY single-ball stand-ins for the multi-ball interface (#974).
-// ---- Lynsey's multi-ball implementation replaces this whole block.
-// ---- Keep the function names and signatures.
+function removeOldestBalls(count: number): void {
+    for (const ball of activeBalls.splice(0, count)) {
+        ball.paused = true;
+    }
+}
 
 /** Creates a ball; a held ball is drawn but not thrown until released. */
 export function spawnBall(
@@ -63,71 +74,73 @@ export function spawnBall(
     vy: number,
     held: boolean = false,
 ): BallState {
-    if (ballState) {
-        ballState.paused = true;
+    const limit = getMaxBalls();
+    if (activeBalls.length >= limit) {
+        removeOldestBalls(activeBalls.length - limit + 1);
     }
-    if (canvas) {
-        canvas.style.display = 'block';
-    }
-    ballState = new BallState(cx, cy, vx, vy);
-    if (held) {
-        ballState.paused = true;
-        drawBall();
-    } else {
-        throwBall();
-    }
-    return ballState;
+    const ball = new BallState(cx, cy, vx, vy);
+    ball.paused = held;
+    activeBalls.push(ball);
+    drawBalls();
+    updateAnimation();
+    return ball;
 }
 
 /** Throws a held ball with the given velocity. */
 export function releaseBall(ball: BallState, vx: number, vy: number): void {
-    // A held ball replaced by another throw becomes the current ball again,
-    // matching the old mouseup behavior.
-    if (ball !== ballState) {
-        if (ballState) {
-            ballState.paused = true;
-        }
-        ballState = ball;
+    if (!ball.paused || !activeBalls.includes(ball)) {
+        return;
     }
     ball.vx = vx;
     ball.vy = vy;
     ball.paused = false;
-    throwBall();
+    updateAnimation();
 }
 
 /** Redraws every active ball. */
 export function drawBalls(): void {
-    drawBall();
+    if (!canvas) {
+        return;
+    }
+    canvas.style.display = activeBalls.length > 0 ? 'block' : 'none';
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        return;
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#2ed851';
+    for (const ball of activeBalls) {
+        ctx.beginPath();
+        ctx.arc(ball.cx, ball.cy, ballRadius, 0, 2 * Math.PI, false);
+        ctx.fill();
+    }
 }
 
 /** Stops every ball and hides the canvas. */
 export function clearBalls(): void {
-    if (ballState) {
-        ballState.paused = true;
-    }
-    if (canvas) {
-        canvas.style.display = 'none';
-    }
+    removeOldestBalls(activeBalls.length);
+    drawBalls();
+    updateAnimation();
 }
 
 /** Returns how many balls are active. */
 export function activeBallCount(): number {
-    if (ballState !== undefined) {
-        return 1;
-    }
-    return 0;
+    return activeBalls.length;
 }
 
 /** Stops the given ball. */
 export function removeBall(ball: BallState): void {
-    if (ball === ballState) {
-        ball.paused = true;
+    const index = activeBalls.indexOf(ball);
+    if (index === -1) {
+        return;
     }
+    ball.paused = true;
+    activeBalls.splice(index, 1);
+    drawBalls();
+    updateAnimation();
 }
 
-// ---- End of TEMPORARY stand-ins.
-
-export function dynamicThrowOn(pets: PetElement[]) {
+export function dynamicThrowOn() {
     let startMouseX: number;
     let startMouseY: number;
     let endMouseX: number;
@@ -139,12 +152,6 @@ export function dynamicThrowOn(pets: PetElement[]) {
         startMouseX = e.clientX;
         startMouseY = e.clientY;
         const held = spawnBall(e.clientX, e.clientY, 0, 0, true);
-
-        pets.forEach((petEl) => {
-            if (petEl.pet.canChase && canvas) {
-                petEl.pet.chase(held, canvas);
-            }
-        });
 
         window.onmousemove = (ev) => {
             ev.preventDefault();
@@ -161,11 +168,6 @@ export function dynamicThrowOn(pets: PetElement[]) {
             window.onmouseup = null;
             window.onmousemove = null;
 
-            pets.forEach((petEl) => {
-                if (petEl.pet.canChase && canvas) {
-                    petEl.pet.chase(held, canvas);
-                }
-            });
             releaseBall(held, endMouseX - startMouseX, endMouseY - startMouseY);
         };
     };
@@ -177,66 +179,134 @@ export function dynamicThrowOff() {
     clearBalls();
 }
 
-export function throwBall() {
-    if (!canvas) {
-        return;
+function updateAnimation(): void {
+    if (canvas && activeBalls.some((ball) => !ball.paused)) {
+        if (animationFrame === undefined) {
+            animationFrame = requestAnimationFrame(animateBalls);
+        }
+    } else if (animationFrame !== undefined) {
+        cancelAnimationFrame(animationFrame);
+        animationFrame = undefined;
     }
+}
 
-    if (!ballState.paused) {
-        requestAnimationFrame(throwBall);
-    }
-
-    // throttling the frame rate
+function animateBalls(): void {
+    animationFrame = undefined;
     const now = Date.now();
     const elapsed = now - then;
-    if (elapsed <= interval) {
-        return;
-    }
-    then = now - (elapsed % interval);
-
-    if (ballState.cx + ballRadius >= canvas.width) {
-        ballState.vx = -ballState.vx * damping;
-        ballState.cx = canvas.width - ballRadius;
-    } else if (ballState.cx - ballRadius <= 0) {
-        ballState.vx = -ballState.vx * damping;
-        ballState.cx = ballRadius;
-    }
-    if (ballState.cy + ballRadius + floor >= canvas.height) {
-        ballState.vy = -ballState.vy * damping;
-        ballState.cy = canvas.height - ballRadius - floor;
-        // traction here
-        ballState.vx *= traction;
-    } else if (ballState.cy - ballRadius <= 0) {
-        ballState.vy = -ballState.vy * damping;
-        ballState.cy = ballRadius;
-    }
-
-    ballState.vy += gravity;
-
-    ballState.cx += ballState.vx;
-    ballState.cy += ballState.vy;
-    drawBall();
-}
-
-function drawBall() {
-    if (!canvas) {
-        return;
-    }
-    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    ctx.beginPath();
-    ctx.arc(ballState.cx, ballState.cy, ballRadius, 0, 2 * Math.PI, false);
-    ctx.fillStyle = '#2ed851';
-    ctx.fill();
-}
-
-export function throwAndChase(pets: PetElement[]) {
-    const ball = spawnBall(100, 100, 4, 5);
-    // Chase target selection may change with the multi-ball chase work (#974).
-    pets.forEach((petEl) => {
-        if (petEl.pet.canChase && canvas) {
-            petEl.pet.chase(ball, canvas);
+    if (canvas && elapsed > interval) {
+        then = now - (elapsed % interval);
+        for (const ball of activeBalls) {
+            if (!ball.paused) {
+                updateBallPosition(ball, canvas);
+            }
         }
-    });
+        drawBalls();
+    }
+    updateAnimation();
+}
+
+function updateBallPosition(ball: BallState, canvas: HTMLCanvasElement): void {
+    if (ball.cx + ballRadius >= canvas.width) {
+        ball.vx = -ball.vx * damping;
+        ball.cx = canvas.width - ballRadius;
+    } else if (ball.cx - ballRadius <= 0) {
+        ball.vx = -ball.vx * damping;
+        ball.cx = ballRadius;
+    }
+    if (ball.cy + ballRadius + floor >= canvas.height) {
+        ball.vy = -ball.vy * damping;
+        ball.cy = canvas.height - ballRadius - floor;
+        ball.vx *= traction;
+    } else if (ball.cy - ballRadius <= 0) {
+        ball.vy = -ball.vy * damping;
+        ball.cy = ballRadius;
+    }
+
+    ball.vy += gravity;
+    ball.cx += ball.vx;
+    ball.cy += ball.vy;
+}
+
+function clampLaunchCoordinate(position: number, extent: number): number {
+    if (!Number.isFinite(extent) || extent <= 0) {
+        return position;
+    }
+    const inset = Math.min(ballRadius, extent / 2);
+    return Math.max(inset, Math.min(position, extent - inset));
+}
+
+function toolbarLaunchX(preferred: number, width: number): number {
+    const anchor = clampLaunchCoordinate(preferred, width);
+    const survivors = activeBalls.slice(
+        Math.max(0, activeBalls.length - getMaxBalls() + 1),
+    );
+    if (survivors.length === 0 || !Number.isFinite(width) || width <= 0) {
+        return anchor;
+    }
+
+    const diameter = 2 * ballRadius;
+    const left = clampLaunchCoordinate(0, width);
+    const right = clampLaunchCoordinate(width, width);
+    const centers = survivors.map((ball) => ball.cx).sort((a, b) => a - b);
+    const candidates = [anchor, left, right];
+    for (const [index, center] of centers.entries()) {
+        candidates.push(center - diameter, center + diameter);
+        if (index > 0) {
+            // The midpoint gives the most clearance when the gap is too small.
+            candidates.push((centers[index - 1] + center) / 2);
+        }
+    }
+
+    let launch = anchor;
+    let bestClearance = 0;
+    for (const candidate of candidates) {
+        const x = Math.max(left, Math.min(candidate, right));
+        const clearance = Math.min(
+            diameter,
+            ...centers.map((center) => Math.abs(center - x)),
+        );
+        if (
+            clearance > bestClearance ||
+            (clearance === bestClearance &&
+                Math.abs(x - anchor) < Math.abs(launch - anchor))
+        ) {
+            launch = x;
+            bestClearance = clearance;
+        }
+    }
+    return launch;
+}
+
+export function throwToolbarBall() {
+    const x = toolbarLaunchX(100, canvas?.width ?? 0);
+    const y = clampLaunchCoordinate(100, canvas?.height ?? 0);
+    spawnBall(x, y, 4, 5);
+}
+
+export function chaseNearestBall(pet: IPetType): void {
+    if (!canvas || !pet.canAcquireBall) {
+        return;
+    }
+    const target = pet.chaseTarget;
+    if (target && !target.paused && activeBalls.includes(target)) {
+        return;
+    }
+
+    const petX = pet.left + pet.width / 2;
+    const petY = canvas.height - pet.bottom - pet.width / 2;
+    let nearest: BallState | undefined;
+    let nearestDistance = Infinity;
+    for (const ball of activeBalls) {
+        if (!ball.paused) {
+            const distance = (ball.cx - petX) ** 2 + (ball.cy - petY) ** 2;
+            if (distance < nearestDistance) {
+                nearest = ball;
+                nearestDistance = distance;
+            }
+        }
+    }
+    if (nearest) {
+        pet.chase(nearest, canvas, removeBall);
+    }
 }
