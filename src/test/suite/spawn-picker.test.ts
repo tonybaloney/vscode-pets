@@ -182,6 +182,21 @@ function activatePicker(initialMaxBalls = 1, ...selections: string[]) {
 }
 
 suite('Spawn picker ball option', () => {
+    test('A maxBalls configuration change is forwarded to the open webview', async () => {
+        const picker = activatePicker();
+        await picker.resolveView();
+        try {
+            picker.changeMaxBalls(3);
+
+            assert.strictEqual(
+                JSON.stringify(picker.messages),
+                '[{"command":"set-max-balls","maxBalls":3}]',
+            );
+        } finally {
+            picker.closeView();
+        }
+    });
+
     test('Ball appears in the picker and each selection sends one throw through the existing command', async () => {
         const picker = activatePicker(1, 'ball', 'ball');
         await picker.resolveView();
