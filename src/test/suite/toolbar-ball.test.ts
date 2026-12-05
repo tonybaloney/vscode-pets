@@ -13,6 +13,7 @@ import {
 interface ToolbarManifest {
     contributes: {
         menus: {
+            // eslint-disable-next-line @typescript-eslint/naming-convention
             'view/title': Array<{
                 command: string;
                 when: string;
