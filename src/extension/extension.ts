@@ -193,11 +193,6 @@ export async function storeCollectionAsMemento(
     await context.globalState.update(EXTRA_PETS_KEY_TYPES, contextTypes);
     await context.globalState.update(EXTRA_PETS_KEY_COLORS, contextColors);
     await context.globalState.update(EXTRA_PETS_KEY_NAMES, contextNames);
-    context.globalState.setKeysForSync([
-        EXTRA_PETS_KEY_TYPES,
-        EXTRA_PETS_KEY_COLORS,
-        EXTRA_PETS_KEY_NAMES,
-    ]);
 }
 
 let spawnPetStatusBar: vscode.StatusBarItem;
@@ -296,6 +291,13 @@ function getWebview(): vscode.Webview | undefined {
 }
 
 export function activate(context: vscode.ExtensionContext) {
+    // Also register collections restored from storage before the first pet edit.
+    context.globalState.setKeysForSync([
+        EXTRA_PETS_KEY_TYPES,
+        EXTRA_PETS_KEY_COLORS,
+        EXTRA_PETS_KEY_NAMES,
+    ]);
+
     context.subscriptions.push(
         vscode.commands.registerCommand('vscode-pets.start', async () => {
             if (
