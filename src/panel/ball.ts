@@ -152,7 +152,6 @@ export function dynamicThrowOn() {
     let startMouseY: number;
     let endMouseX: number;
     let endMouseY: number;
-    console.log('Enabling dynamic throw');
     window.onmousedown = (e) => {
         cancelDrag();
         endMouseX = e.clientX;
@@ -198,7 +197,6 @@ function cancelDrag(): void {
 }
 
 export function dynamicThrowOff() {
-    console.log('Disabling dynamic throw');
     window.onmousedown = null;
     cancelDrag();
 }
