@@ -203,6 +203,21 @@ function withToolbarPanel(
 }
 
 suite('Toolbar ball integration', () => {
+    test('Increasing maxBalls at runtime preserves the active ball and allows more throws', () => {
+        withToolbarPanel(
+            1,
+            ({ throwBall, activeBallCount, updateMaxBalls }) => {
+                assert.strictEqual(throwBall(), 1);
+                updateMaxBalls(3);
+                assert.strictEqual(activeBallCount(), 1);
+
+                assert.strictEqual(throwBall(), 2);
+                assert.strictEqual(throwBall(), 3);
+                assert.strictEqual(activeBallCount(), 3);
+            },
+        );
+    });
+
     test('The maxBalls setting defaults to one and is constrained to one through five', () => {
         const manifest: ToolbarManifest = JSON.parse(
             readFileSync(
