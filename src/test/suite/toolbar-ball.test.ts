@@ -24,6 +24,17 @@ interface ToolbarManifest {
             command: string;
             icon?: { dark: string; light: string };
         }>;
+        configuration: {
+            properties: Record<
+                string,
+                {
+                    type: string;
+                    default: number;
+                    minimum: number;
+                    maximum: number;
+                }
+            >;
+        }[];
     };
 }
 
@@ -31,6 +42,8 @@ function withToolbarPanel(
     maxBalls: number,
     check: (panel: {
         throwBall: () => number;
+        activeBallCount: () => number;
+        updateMaxBalls: (maxBalls: number) => void;
         advanceFrame: () => void;
         drawnX: number[];
         drawnY: number[];
@@ -138,6 +151,17 @@ function withToolbarPanel(
                 );
                 return ball.activeBallCount();
             },
+            activeBallCount: () => ball.activeBallCount(),
+            updateMaxBalls: (newMaxBalls: number) => {
+                window.dispatchEvent(
+                    new window.MessageEvent('message', {
+                        data: {
+                            command: 'set-max-balls',
+                            maxBalls: newMaxBalls,
+                        },
+                    }),
+                );
+            },
             advanceFrame: () => {
                 now += 50;
                 const pending = [...frames.keys()];
@@ -179,6 +203,66 @@ function withToolbarPanel(
 }
 
 suite('Toolbar ball integration', () => {
+    test('Increasing maxBalls at runtime preserves the active ball and allows more throws', () => {
+        withToolbarPanel(
+            1,
+            ({ throwBall, activeBallCount, updateMaxBalls }) => {
+                assert.strictEqual(throwBall(), 1);
+                updateMaxBalls(3);
+                assert.strictEqual(activeBallCount(), 1);
+
+                assert.strictEqual(throwBall(), 2);
+                assert.strictEqual(throwBall(), 3);
+                assert.strictEqual(activeBallCount(), 3);
+            },
+        );
+    });
+
+    test('The maxBalls setting defaults to one and is constrained to one through five', () => {
+        const manifest: ToolbarManifest = JSON.parse(
+            readFileSync(
+                path.resolve(__dirname, '../../../package.json'),
+                'utf8',
+            ),
+        );
+        const setting =
+            manifest.contributes.configuration[0].properties[
+                'vscode-pets.maxBalls'
+            ];
+
+        assert.deepStrictEqual(setting, {
+            type: 'integer',
+            default: 1,
+            minimum: 1,
+            maximum: 5,
+            description: '%vscode-pets.maxBalls.description%',
+        });
+    });
+
+    for (const { configured, effective } of [
+        { configured: 1, effective: 1 },
+        { configured: 3, effective: 3 },
+        { configured: 5, effective: 5 },
+        { configured: 0, effective: 1 },
+        { configured: 6, effective: 5 },
+    ]) {
+        test(`A live maxBalls update to ${configured} applies an effective limit of ${effective}`, () => {
+            withToolbarPanel(
+                5,
+                ({ throwBall, activeBallCount, updateMaxBalls }) => {
+                    for (let count = 1; count <= 5; count++) {
+                        assert.strictEqual(throwBall(), count);
+                    }
+
+                    updateMaxBalls(configured);
+                    assert.strictEqual(activeBallCount(), effective);
+
+                    assert.strictEqual(throwBall(), effective);
+                },
+            );
+        });
+    }
+
     for (const maxBalls of [1, 3]) {
         test(`Mouse and command throws share capacity ${maxBalls} through panel messages`, () => {
             withToolbarPanel(
