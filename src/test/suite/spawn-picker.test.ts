@@ -13,7 +13,7 @@ interface PickerItem extends vscode.QuickPickItem {
     value: string;
 }
 
-function activatePicker(...selections: string[]) {
+function activatePicker(initialMaxBalls = 1, ...selections: string[]) {
     const commands = new Map<string, () => unknown>();
     const invocations: string[] = [];
     const pickers: PickerItem[][] = [];
@@ -21,6 +21,10 @@ function activatePicker(...selections: string[]) {
     const messages: unknown[] = [];
     const state = new Map<string, unknown>();
     let provider: vscode.WebviewViewProvider | undefined;
+    let configurationChangeListener:
+        ((event: vscode.ConfigurationChangeEvent) => void) | undefined;
+    let configuredMaxBalls = initialMaxBalls;
+    let resolvedWebviewHtml: string | undefined;
     const viewDisposed = new vscode.EventEmitter<void>();
     const disposable = () => new vscode.Disposable(() => {});
     function getState<T>(key: string): T | undefined;
@@ -88,9 +92,18 @@ function activatePicker(...selections: string[]) {
                         get: (key: string, fallback: unknown) =>
                             key === 'position'
                                 ? ExtPosition.explorer
-                                : fallback,
+                                : key === 'maxBalls'
+                                  ? configuredMaxBalls
+                                  : fallback,
                     }),
-                    onDidChangeConfiguration: disposable,
+                    onDidChangeConfiguration: (
+                        listener: (
+                            event: vscode.ConfigurationChangeEvent,
+                        ) => void,
+                    ) => {
+                        configurationChangeListener = listener;
+                        return disposable();
+                    },
                 },
             };
         },
@@ -142,6 +155,7 @@ function activatePicker(...selections: string[]) {
                     { state: undefined },
                     cancellation.token,
                 );
+                resolvedWebviewHtml = webview.html;
             } finally {
                 cancellation.dispose();
             }
@@ -151,6 +165,14 @@ function activatePicker(...selections: string[]) {
             viewDisposed.dispose();
         },
         executeCommand,
+        changeMaxBalls(value: number) {
+            configuredMaxBalls = value;
+            configurationChangeListener?.({
+                affectsConfiguration: (section) =>
+                    section === 'vscode-pets.maxBalls',
+            } as vscode.ConfigurationChangeEvent);
+        },
+        getWebviewHtml: () => resolvedWebviewHtml,
         invocations,
         pickers,
         inputBoxes,
@@ -161,7 +183,7 @@ function activatePicker(...selections: string[]) {
 
 suite('Spawn picker ball option', () => {
     test('Ball appears in the picker and each selection sends one throw through the existing command', async () => {
-        const picker = activatePicker('ball', 'ball');
+        const picker = activatePicker(1, 'ball', 'ball');
         await picker.resolveView();
         try {
             await picker.executeCommand(spawnPet);
@@ -189,7 +211,7 @@ suite('Spawn picker ball option', () => {
     });
 
     test('Selecting a pet still prompts for its color and name and spawns it', async () => {
-        const picker = activatePicker(PetType.cat, PetColor.black);
+        const picker = activatePicker(1, PetType.cat, PetColor.black);
         await picker.resolveView();
         try {
             await picker.executeCommand(spawnPet);
@@ -229,7 +251,7 @@ suite('Spawn picker ball option', () => {
     });
 
     test('Selecting Ball with an unresolved or disposed view is safe', async () => {
-        const picker = activatePicker('ball', 'ball');
+        const picker = activatePicker(1, 'ball', 'ball');
         await picker.executeCommand(spawnPet);
         await picker.resolveView();
         picker.closeView();
