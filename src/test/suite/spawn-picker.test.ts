@@ -182,6 +182,28 @@ function activatePicker(initialMaxBalls = 1, ...selections: string[]) {
 }
 
 suite('Spawn picker ball option', () => {
+    for (const { configured, effective } of [
+        { configured: 1, effective: 1 },
+        { configured: 3, effective: 3 },
+        { configured: 5, effective: 5 },
+        { configured: 0, effective: 1 },
+        { configured: 6, effective: 5 },
+    ]) {
+        test(`Initial maxBalls ${configured} starts the webview with limit ${effective}`, async () => {
+            const picker = activatePicker(configured);
+            await picker.resolveView();
+            try {
+                assert.ok(
+                    picker
+                        .getWebviewHtml()
+                        ?.includes(`undefined, ${effective});`),
+                );
+            } finally {
+                picker.closeView();
+            }
+        });
+    }
+
     test('A maxBalls configuration change is forwarded to the open webview', async () => {
         const picker = activatePicker();
         await picker.resolveView();
