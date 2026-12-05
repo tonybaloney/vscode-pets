@@ -24,6 +24,17 @@ interface ToolbarManifest {
             command: string;
             icon?: { dark: string; light: string };
         }>;
+        configuration: {
+            properties: Record<
+                string,
+                {
+                    type: string;
+                    default: number;
+                    minimum: number;
+                    maximum: number;
+                }
+            >;
+        }[];
     };
 }
 
@@ -31,6 +42,8 @@ function withToolbarPanel(
     maxBalls: number,
     check: (panel: {
         throwBall: () => number;
+        activeBallCount: () => number;
+        updateMaxBalls: (maxBalls: number) => void;
         advanceFrame: () => void;
         drawnX: number[];
         drawnY: number[];
@@ -137,6 +150,17 @@ function withToolbarPanel(
                     }),
                 );
                 return ball.activeBallCount();
+            },
+            activeBallCount: () => ball.activeBallCount(),
+            updateMaxBalls: (newMaxBalls: number) => {
+                window.dispatchEvent(
+                    new window.MessageEvent('message', {
+                        data: {
+                            command: 'set-max-balls',
+                            maxBalls: newMaxBalls,
+                        },
+                    }),
+                );
             },
             advanceFrame: () => {
                 now += 50;
