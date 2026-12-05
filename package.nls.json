@@ -17,7 +17,7 @@
     "vscode-pets.position.description": "Position of the pets panel",
     "vscode-pets.theme.description": "Theme",
     "vscode-pets.throwBallWithMouse.description": "Throw ball with mouse",
-    "vscode-pets.maxBalls.description": "Maximum number of balls that can be in play at the same time (1-5). When the limit is reached, throwing a new ball removes the oldest one.",
+    "vscode-pets.maxBalls.description": "Maximum number of balls",
     "vscode-pets.disableEffects.description": "Disable effects",
 
     "vscode-pets.petColor.black" : "Black",
