@@ -22,15 +22,20 @@ You can also click the squirrel icon in the bottom of the VS Code Window to crea
 
 ## Throwing a ball
 
-Play catch with your pet! Click the ball icon in the VS Code Pets panel to throw the ball:
+Play catch with your pet! Click the ball icon in the VS Code Pets panel to throw a ball:
 
 ![Throw ball](source/_static/throw-ball.gif)
 
-You can also use the "Throw ball" command (`vscode-pets.throw-ball`).
+You can also use the "Throw ball" command (`vscode-pets.throw-ball`), or open the spawn picker by clicking the `+` icon or running the "Spawn pet" command (`vscode-pets.spawn-pet`), then select "Ball".
+
+Use the "Max Balls" setting (`vscode-pets.maxBalls`) to choose how many balls can be active at once. This setting accepts a value from 1 to 5 and defaults to 1. If you throw a ball when the limit is reached, the oldest ball is removed.
+
+Pets chase thrown balls and play fetch. If several pets chase the same ball, one catches it, and the others can chase balls that are still active.
 
 -   Rocky will not run & catch a ball. Have you ever seen a rock run after a ball? Neither have we.
 
 Want to challenge your pets to a harder game of fetch? Enable the "Throw ball with mouse" (`vscode-pets.throwBallWithMouse`) option in the settings.
+This follows the same `vscode-pets.maxBalls` limit described above.
 Then use the mouse to click and throw the ball:
 
 ![Throw ball with mouse](source/_static/throw-ball-with-mouse.gif)
