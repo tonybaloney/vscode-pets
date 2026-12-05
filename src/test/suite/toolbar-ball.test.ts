@@ -224,6 +224,30 @@ suite('Toolbar ball integration', () => {
         });
     });
 
+    for (const { configured, effective } of [
+        { configured: 1, effective: 1 },
+        { configured: 3, effective: 3 },
+        { configured: 5, effective: 5 },
+        { configured: 0, effective: 1 },
+        { configured: 6, effective: 5 },
+    ]) {
+        test(`A live maxBalls update to ${configured} applies an effective limit of ${effective}`, () => {
+            withToolbarPanel(
+                5,
+                ({ throwBall, activeBallCount, updateMaxBalls }) => {
+                    for (let count = 1; count <= 5; count++) {
+                        assert.strictEqual(throwBall(), count);
+                    }
+
+                    updateMaxBalls(configured);
+                    assert.strictEqual(activeBallCount(), effective);
+
+                    assert.strictEqual(throwBall(), effective);
+                },
+            );
+        });
+    }
+
     for (const maxBalls of [1, 3]) {
         test(`Mouse and command throws share capacity ${maxBalls} through panel messages`, () => {
             withToolbarPanel(
