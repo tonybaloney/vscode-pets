@@ -203,6 +203,27 @@ function withToolbarPanel(
 }
 
 suite('Toolbar ball integration', () => {
+    test('The maxBalls setting defaults to one and is constrained to one through five', () => {
+        const manifest: ToolbarManifest = JSON.parse(
+            readFileSync(
+                path.resolve(__dirname, '../../../package.json'),
+                'utf8',
+            ),
+        );
+        const setting =
+            manifest.contributes.configuration[0].properties[
+                'vscode-pets.maxBalls'
+            ];
+
+        assert.deepStrictEqual(setting, {
+            type: 'integer',
+            default: 1,
+            minimum: 1,
+            maximum: 5,
+            description: '%vscode-pets.maxBalls.description%',
+        });
+    });
+
     for (const maxBalls of [1, 3]) {
         test(`Mouse and command throws share capacity ${maxBalls} through panel messages`, () => {
             withToolbarPanel(
