@@ -219,9 +219,11 @@ export abstract class BasePetType implements IPetType {
         const hasRecoveredStateInSequence = this.sequence.sequenceStates.some(
             (s) => s.state === recoveredStateEnum,
         );
-        this.currentStateEnum = hasRecoveredStateInSequence
-            ? recoveredStateEnum
-            : this.sequence.startingState;
+        // Ball targets are local to the webview and cannot be restored.
+        this.currentStateEnum =
+            hasRecoveredStateInSequence && recoveredStateEnum !== States.chase
+                ? recoveredStateEnum
+                : this.sequence.startingState;
         this.currentState = resolveState(this.currentStateEnum, this);
 
         if (!isStateAboveGround(this.currentStateEnum)) {
@@ -237,6 +239,14 @@ export abstract class BasePetType implements IPetType {
 
     get canChase() {
         return !isStateAboveGround(this.currentStateEnum) && this.isMoving;
+    }
+
+    get canAcquireBall(): boolean {
+        return (
+            this.canChase &&
+            this.currentStateEnum !== States.idleWithBall &&
+            this.currentStateEnum !== States.swipe
+        );
     }
 
     showSpeechBubble(message: string, duration: number = 3000) {
@@ -262,9 +272,19 @@ export abstract class BasePetType implements IPetType {
         this.showSpeechBubble('👋');
     }
 
-    chase(ballState: BallState, canvas: HTMLCanvasElement) {
+    get chaseTarget(): BallState | undefined {
+        return this.currentState instanceof ChaseState
+            ? this.currentState.ballState
+            : undefined;
+    }
+
+    chase(
+        ballState: BallState,
+        canvas: HTMLCanvasElement,
+        removeBall: (ball: BallState) => void,
+    ) {
         this.currentStateEnum = States.chase;
-        this.currentState = new ChaseState(this, ballState, canvas);
+        this.currentState = new ChaseState(this, ballState, canvas, removeBall);
     }
 
     faceLeft() {
@@ -315,6 +335,9 @@ export abstract class BasePetType implements IPetType {
         // What's my buddy doing?
         if (
             this.hasFriend &&
+            this.currentStateEnum !== States.chase &&
+            this.currentStateEnum !== States.idleWithBall &&
+            this.currentStateEnum !== States.swipe &&
             this.currentStateEnum !== States.chaseFriend &&
             this.isMoving
         ) {

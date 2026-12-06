@@ -20,11 +20,14 @@ import {
 import { PetElementState, PetPanelState } from './states';
 import { THEMES } from './themes';
 import {
+    chaseNearestBall,
     dynamicThrowOff,
     dynamicThrowOn,
+    setMaxBalls,
     setupBallThrowing,
-    throwAndChase,
+    throwToolbarBall,
 } from './ball';
+import { DEFAULT_MAX_BALLS } from '../common/balls';
 
 const FOREGROUND_EFFECT_CANVAS_ID = 'foregroundEffectCanvas';
 const BACKGROUND_EFFECT_CANVAS_ID = 'backgroundEffectCanvas';
@@ -249,6 +252,7 @@ export function petPanelApp(
     throwBallWithMouse: boolean,
     disableEffects: boolean,
     stateApi?: VscodeStateApi,
+    maxBalls: number = DEFAULT_MAX_BALLS,
 ) {
     if (!stateApi) {
         stateApi = acquireVsCodeApi();
@@ -312,9 +316,10 @@ export function petPanelApp(
 
     initCanvas(PET_CANVAS_ID);
     setupBallThrowing(PET_CANVAS_ID, petSize, floor);
+    setMaxBalls(maxBalls);
 
     if (throwBallWithMouse) {
-        dynamicThrowOn(allPets.pets);
+        dynamicThrowOn();
     } else {
         dynamicThrowOff();
     }
@@ -342,6 +347,7 @@ export function petPanelApp(
         if (windowLoaded) {
             allPets.seekNewFriends();
             allPets.pets.forEach((petItem) => {
+                chaseNearestBall(petItem.pet);
                 petItem.pet.nextFrame();
             });
             saveState(stateApi);
@@ -358,13 +364,16 @@ export function petPanelApp(
         switch (message.command) {
             case 'throw-with-mouse':
                 if (message.enabled) {
-                    dynamicThrowOn(allPets.pets);
+                    dynamicThrowOn();
                 } else {
                     dynamicThrowOff();
                 }
                 break;
+            case 'set-max-balls':
+                setMaxBalls(message.maxBalls);
+                break;
             case 'throw-ball':
-                throwAndChase(allPets.pets);
+                throwToolbarBall();
                 break;
             case 'spawn-pet':
                 allPets.push(
