@@ -53,6 +53,61 @@ body {
 	background-position: bottom left;
 }
 
+/* Theme layers inside #background, see src/panel/scenery.ts */
+#background {
+	overflow: hidden;
+}
+
+.scenery {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	background-repeat: repeat-x;
+	background-position: bottom left;
+}
+
+.scenery-scroll {
+	width: calc(100% + var(--scenery-x));
+	animation: scenery-scroll var(--scenery-seconds) linear infinite;
+}
+
+.scenery-sway {
+	left: calc(-1 * var(--scenery-x));
+	width: calc(100% + 2 * var(--scenery-x));
+	animation: scenery-sway var(--scenery-seconds) ease-in-out infinite alternate;
+	animation-delay: calc(var(--scenery-seconds) / -2); /* start in the middle */
+}
+
+.effects-disabled .scenery-scroll {
+	display: none;
+}
+
+.effects-disabled .scenery-sway {
+	animation-play-state: paused;
+}
+
+@keyframes scenery-scroll {
+	from {
+		transform: translateX(calc(-1 * var(--scenery-x)));
+	}
+	to {
+		transform: translateX(0);
+	}
+}
+
+@keyframes scenery-sway {
+	from {
+		transform: translateX(calc(-1 * var(--scenery-x)));
+		opacity: 0.7;
+	}
+	to {
+		transform: translateX(var(--scenery-x));
+		opacity: 1;
+	}
+}
+
 ol,
 ul {
 	padding-left: var(--container-paddding);

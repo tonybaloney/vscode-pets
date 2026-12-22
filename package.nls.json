@@ -102,5 +102,6 @@
     "vscode-pets.theme.winter" : "Winter",
     "vscode-pets.theme.autumn" : "Autumn",
     "vscode-pets.theme.library": "Library",
-    "vscode-pets.theme.barn": "Barn"
+    "vscode-pets.theme.barn": "Barn",
+    "vscode-pets.theme.fjord": "Fjord"
 }

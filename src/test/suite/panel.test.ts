@@ -222,6 +222,72 @@ suite('Pets Test Suite', () => {
         });
     });
 
+    [false, true].forEach((disableEffects) => {
+        test(`Test fjord scenery when disableEffects is ${String(disableEffects)}`, () => {
+            const mockState = new MockState();
+            panel.allPets.reset();
+            mockState.reset();
+            panel.petPanelApp(
+                'https://test.com',
+                Theme.fjord,
+                ColorThemeKind.dark,
+                PetColor.brown,
+                PetSize.nano,
+                PetType.dog,
+                false,
+                disableEffects,
+                mockState,
+            );
+            const background = document.getElementById('background');
+            assert.ok(background);
+            const images = Array.from(background.children).map(
+                (layer) => (layer as HTMLElement).style.backgroundImage,
+            );
+            assert.ok(
+                background.style.backgroundImage.includes(
+                    'fjord/background-dark-nano.png',
+                ),
+            );
+            assert.strictEqual(images.length, 5);
+            assert.ok(images[3].includes('fjord/land-dark-nano.png'));
+            assert.ok(images[4].includes('fjord/train-nano.png'));
+
+            const isOff = () =>
+                background.classList.contains('effects-disabled');
+            assert.strictEqual(isOff(), disableEffects);
+            const event = document.createEvent('Event');
+            event.initEvent('message');
+            Object.assign(event, {
+                data: { command: 'disable-effects', disabled: !disableEffects },
+            });
+            window.dispatchEvent(event);
+            assert.strictEqual(isOff(), !disableEffects);
+        });
+    });
+
+    test('Test scenery layers are removed when the theme changes', () => {
+        const mockState = new MockState();
+        [Theme.fjord, Theme.barn].forEach((theme) => {
+            panel.allPets.reset();
+            mockState.reset();
+            panel.petPanelApp(
+                'https://test.com',
+                theme,
+                ColorThemeKind.dark,
+                PetColor.brown,
+                PetSize.nano,
+                PetType.dog,
+                false,
+                false,
+                mockState,
+            );
+        });
+        assert.strictEqual(
+            document.getElementById('background')?.children.length,
+            0,
+        );
+    });
+
     test('Test panel app initialization with no theme', () => {
         const mockState = new MockState();
         panel.allPets.reset();
