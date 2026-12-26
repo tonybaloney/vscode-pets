@@ -55,6 +55,7 @@ body {
 
 /* Theme layers inside #background, see src/panel/scenery.ts */
 #background {
+	margin: 0; /* not the margin of `body > *`: the layers must line up with the fixed background */
 	overflow: hidden;
 }
 
