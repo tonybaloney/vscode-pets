@@ -10,6 +10,7 @@ import { DOG_NAMES } from '../panel/pets/dog';
 import { FINLEY_NAMES } from '../panel/pets/finley';
 import { FOX_NAMES } from '../panel/pets/fox';
 import { FROG_NAMES } from '../panel/pets/frog';
+import { MINIDEV_NAMES } from '../panel/pets/minidev';
 import { MOD_NAMES } from '../panel/pets/mod';
 import { PANDA_NAMES } from '../panel/pets/panda';
 import { ROCKY_NAMES } from '../panel/pets/rocky';
@@ -41,6 +42,7 @@ export function randomName(type: PetType): string {
                 [PetType.clippy]: CLIPPY_NAMES,
                 [PetType.deno]: DENO_NAMES,
                 [PetType.finley]: FINLEY_NAMES,
+                [PetType.minidev]: MINIDEV_NAMES,
                 [PetType.mod]: MOD_NAMES,
                 [PetType.totoro]: TOTORO_NAMES,
                 [PetType.snail]: SNAIL_NAMES,

@@ -62,6 +62,7 @@
     "vscode-pets.petType.skeleton": "Scheletro",
     "vscode-pets.petType.deno": "Deno",
     "vscode-pets.petType.finley": "Finley",
+    "vscode-pets.petType.minidev": "MiniDev",
     "vscode-pets.petType.morph": "Morph",
     "vscode-pets.petType.panda": "Panda",
     "vscode-pets.petSize.nano": "Nano",
