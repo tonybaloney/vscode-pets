@@ -11,6 +11,7 @@ import { Finley } from './pets/finley';
 import { Fox } from './pets/fox';
 import { Frog } from './pets/frog';
 import { Horse } from './pets/horse';
+import { MiniDev } from './pets/minidev';
 import { Monkey } from './pets/monkey';
 import { Mod } from './pets/mod';
 import { Morph } from './pets/morph';
@@ -223,6 +224,8 @@ export function createPet(
             return new Crab(...standardPetArguments, PetSpeed.slow);
         case PetType.clippy:
             return new Clippy(...standardPetArguments, PetSpeed.slow);
+        case PetType.minidev:
+            return new MiniDev(...standardPetArguments, PetSpeed.slow);
         case PetType.mod:
             return new Mod(...standardPetArguments, PetSpeed.normal);
         case PetType.totoro:
@@ -286,6 +289,8 @@ export function availableColors(petType: PetType): PetColor[] {
             return Crab.possibleColors;
         case PetType.clippy:
             return Clippy.possibleColors;
+        case PetType.minidev:
+            return MiniDev.possibleColors;
         case PetType.mod:
             return Mod.possibleColors;
         case PetType.monkey:
