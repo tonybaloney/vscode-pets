@@ -103,6 +103,7 @@ export const enum Theme {
     autumn = 'autumn',
     library = 'library',
     barn = 'barn',
+    fjord = 'fjord',
 }
 
 export const enum ColorThemeKind {
@@ -208,4 +209,5 @@ export const ALL_THEMES = [
     Theme.autumn,
     Theme.library,
     Theme.barn,
+    Theme.fjord,
 ];

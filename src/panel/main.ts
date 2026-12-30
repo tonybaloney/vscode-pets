@@ -18,6 +18,7 @@ import {
     InvalidPetException,
 } from './pets';
 import { PetElementState, PetPanelState } from './states';
+import { renderScenery } from './scenery';
 import { THEMES } from './themes';
 import {
     dynamicThrowOff,
@@ -263,6 +264,15 @@ export function petPanelApp(
         themeKind,
         petSize,
     );
+    renderScenery(
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        backgroundEl!,
+        themeInfo.layers ?? [],
+        (layer) =>
+            themeInfo.layerImageUrl(basePetUri, layer, themeKind, petSize),
+        petSize,
+    );
+    backgroundEl?.classList.toggle('effects-disabled', disableEffects);
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     foregroundEl!.style.backgroundImage = themeInfo.foregroundImageUrl(
         basePetUri,
@@ -437,6 +447,10 @@ export function petPanelApp(
                 saveState(stateApi);
                 break;
             case 'disable-effects':
+                backgroundEl?.classList.toggle(
+                    'effects-disabled',
+                    message.disabled,
+                );
                 if (themeInfo.effect && message.disabled) {
                     themeInfo.effect.disable();
                 } else if (themeInfo.effect && !message.disabled) {

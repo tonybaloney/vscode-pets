@@ -3,6 +3,7 @@ import { Effect } from './effects/effect';
 import { SnowEffect } from './effects/snow';
 import { StarEffect } from './effects/stars';
 import { LeafEffect } from './effects/leaves';
+import { SceneryLayer } from './scenery';
 
 function normalizeColorThemeKind(kind: ColorThemeKind): 'dark' | 'light' {
     switch (kind) {
@@ -36,6 +37,12 @@ interface AbstractThemeInfo {
         themeKind: ColorThemeKind,
         petSize: PetSize,
     ): string;
+    layerImageUrl(
+        basePetUri: string,
+        layer: SceneryLayer,
+        themeKind: ColorThemeKind,
+        petSize: PetSize,
+    ): string;
 }
 
 export class ThemeInfo implements AbstractThemeInfo {
@@ -43,6 +50,7 @@ export class ThemeInfo implements AbstractThemeInfo {
     description: string = '';
     backgroundRepeat?: string;
     effect?: Effect = undefined;
+    layers?: SceneryLayer[];
 
     // eslint-disable-next-line no-unused-vars
     floor(size: PetSize): number {
@@ -63,6 +71,17 @@ export class ThemeInfo implements AbstractThemeInfo {
     ): string {
         var _themeKind = normalizeColorThemeKind(themeKind);
         return `url('${basePetUri}/backgrounds/${this.name}/foreground-${_themeKind}-${petSize}.png')`;
+    }
+    layerImageUrl(
+        basePetUri: string,
+        layer: SceneryLayer,
+        themeKind: ColorThemeKind,
+        petSize: PetSize,
+    ): string {
+        const kind = layer.themed
+            ? `-${normalizeColorThemeKind(themeKind)}`
+            : '';
+        return `url('${basePetUri}/backgrounds/${this.name}/${layer.image}${kind}-${petSize}.png')`;
     }
 }
 
@@ -222,6 +241,34 @@ class BarnThemeInfo extends ThemeInfo {
     }
 }
 
+class FjordThemeInfo extends ThemeInfo {
+    name = 'fjord';
+    description = 'Snowy mountains, northern lights and a passing train';
+
+    layers = [
+        { image: 'aurora-1', sway: { x: 26, seconds: 19 } },
+        { image: 'aurora-2', sway: { x: 34, seconds: 29 } },
+        { image: 'aurora-3', sway: { x: 20, seconds: 13 } },
+        { image: 'land', themed: true },
+        // Three times as wide as the background, so trains are not too frequent
+        { image: 'train', scroll: { x: 1026, seconds: 41 } },
+    ];
+
+    floor(size: PetSize): number {
+        switch (size) {
+            case PetSize.small:
+                return 60;
+            case PetSize.medium:
+                return 75;
+            case PetSize.large:
+                return 120;
+            case PetSize.nano:
+            default:
+                return 45;
+        }
+    }
+}
+
 // Map of theme name to theme info
 export const THEMES: Record<Theme, ThemeInfo> = {
     none: {
@@ -240,6 +287,7 @@ export const THEMES: Record<Theme, ThemeInfo> = {
             petSize: PetSize,
         ) => '',
         /* eslint-enable no-unused-vars */
+        layerImageUrl: () => '',
     },
     forest: new ForestThemeInfo(),
     castle: new CastleThemeInfo(),
@@ -248,4 +296,5 @@ export const THEMES: Record<Theme, ThemeInfo> = {
     autumn: new AutumnThemeInfo(),
     library: new LibraryThemeInfo(),
     barn: new BarnThemeInfo(),
+    fjord: new FjordThemeInfo(),
 };

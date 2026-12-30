@@ -222,6 +222,137 @@ suite('Pets Test Suite', () => {
         });
     });
 
+    [false, true].forEach((disableEffects) => {
+        test(`Test fjord scenery when disableEffects is ${String(disableEffects)}`, () => {
+            const mockState = new MockState();
+            panel.allPets.reset();
+            mockState.reset();
+            panel.petPanelApp(
+                'https://test.com',
+                Theme.fjord,
+                ColorThemeKind.dark,
+                PetColor.brown,
+                PetSize.nano,
+                PetType.dog,
+                false,
+                disableEffects,
+                mockState,
+            );
+            const background = document.getElementById('background');
+            assert.ok(background);
+            const images = Array.from(background.children).map(
+                (layer) => (layer as HTMLElement).style.backgroundImage,
+            );
+            assert.ok(
+                background.style.backgroundImage.includes(
+                    'fjord/background-dark-nano.png',
+                ),
+            );
+            assert.strictEqual(images.length, 5);
+            assert.ok(images[3].includes('fjord/land-dark-nano.png'));
+            assert.ok(images[4].includes('fjord/train-nano.png'));
+
+            const isOff = () =>
+                background.classList.contains('effects-disabled');
+            assert.strictEqual(isOff(), disableEffects);
+            const event = document.createEvent('Event');
+            event.initEvent('message');
+            Object.assign(event, {
+                data: { command: 'disable-effects', disabled: !disableEffects },
+            });
+            window.dispatchEvent(event);
+            assert.strictEqual(isOff(), !disableEffects);
+        });
+    });
+
+    test('Test scenery layers are removed when the theme changes', () => {
+        const mockState = new MockState();
+        [Theme.fjord, Theme.barn].forEach((theme) => {
+            panel.allPets.reset();
+            mockState.reset();
+            panel.petPanelApp(
+                'https://test.com',
+                theme,
+                ColorThemeKind.dark,
+                PetColor.brown,
+                PetSize.nano,
+                PetType.dog,
+                false,
+                false,
+                mockState,
+            );
+        });
+        assert.strictEqual(
+            document.getElementById('background')?.children.length,
+            0,
+        );
+    });
+
+    [
+        { size: PetSize.nano, scale: 1.5, floor: 45 },
+        { size: PetSize.small, scale: 2, floor: 60 },
+        { size: PetSize.medium, scale: 2.5, floor: 75 },
+        { size: PetSize.large, scale: 4, floor: 120 },
+    ].forEach(({ size, scale, floor }) => {
+        test(`Test fjord scenery is scaled for ${size} pets`, () => {
+            const mockState = new MockState();
+            panel.allPets.reset();
+            mockState.reset();
+            panel.petPanelApp(
+                'https://test.com',
+                Theme.fjord,
+                ColorThemeKind.light,
+                PetColor.brown,
+                size,
+                PetType.dog,
+                false,
+                false,
+                mockState,
+            );
+            const background = document.getElementById('background');
+            assert.ok(background);
+            const layers = Array.from(background.children) as HTMLElement[];
+            assert.strictEqual(layers.length, 5);
+            const [aurora, , , land, train] = layers;
+
+            // The artwork is 342 pixels wide, the train picture three times that
+            assert.ok(train.classList.contains('scenery-scroll'));
+            assert.strictEqual(
+                train.style.getPropertyValue('--scenery-x'),
+                `${1026 * scale}px`,
+            );
+            assert.strictEqual(
+                train.style.getPropertyValue('--scenery-seconds'),
+                '41s',
+            );
+            assert.ok(aurora.classList.contains('scenery-sway'));
+            assert.strictEqual(
+                aurora.style.getPropertyValue('--scenery-x'),
+                `${26 * scale}px`,
+            );
+            assert.strictEqual(land.classList.length, 1);
+
+            // Only themed layers have a picture for each color theme
+            assert.ok(
+                land.style.backgroundImage.includes(
+                    `fjord/land-light-${size}.png`,
+                ),
+            );
+            assert.ok(
+                train.style.backgroundImage.includes(`fjord/train-${size}.png`),
+            );
+            assert.ok(
+                aurora.style.backgroundImage.includes(
+                    `fjord/aurora-1-${size}.png`,
+                ),
+            );
+
+            const pet = panel.allPets.pets.at(0)?.pet;
+            assert.ok(pet);
+            assert.strictEqual(pet.floor, floor);
+        });
+    });
+
     test('Test panel app initialization with no theme', () => {
         const mockState = new MockState();
         panel.allPets.reset();
